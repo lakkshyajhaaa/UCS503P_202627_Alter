@@ -27,6 +27,12 @@
       color: #fff;
       border-color: var(--accent);
     }
+    .sub-nav {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
   </style>
 </head>
 <body>
@@ -45,17 +51,22 @@
         <div class="sidebar-nav-title">Engine</div>
         <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
         <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link active">Simulate Decision</a>
+        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
+        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
         <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
       </div>
       <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
+        <div class="sidebar-nav-title">Memory &amp; Insights</div>
         <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
         <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
         <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
+        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
+        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
       </div>
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
         <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
@@ -63,7 +74,12 @@
 
     <main class="app-content">
       <h1 class="app-page-title">Simulate Decision</h1>
-      <p class="app-page-sub">Ask Alter how you would handle a specific scenario based on your historical behavior and preferences.</p>
+      <p class="app-page-sub">Ask Alter how you would handle a specific scenario based on semantic memories, behavioral profile, and feedback.</p>
+
+      <div class="sub-nav">
+        <a href="../past-predictions/index.html" class="app-btn app-btn-secondary">Prediction History</a>
+        <a href="../prediction-accuracy/index.html" class="app-btn app-btn-secondary">Model Readiness &amp; Metrics</a>
+      </div>
       
       <div class="app-panel" style="margin-bottom: 24px;">
         <div class="app-card-title">Scenario</div>
@@ -75,7 +91,7 @@
           <div class="prompt-chips">
             <span class="prompt-chip" onclick="setPrompt('Should I accept the dinner invitation for Thursday night?')">Thursday Dinner</span>
             <span class="prompt-chip" onclick="setPrompt('Should I spend Saturday afternoon studying DBMS and OS?')">Weekend Study</span>
-            <span class="prompt-chip" onclick="setPrompt('I have been offered a promotion that requires 20% more travel, but comes with a 30% raise. Should I take it?')">Promotion & Travel</span>
+            <span class="prompt-chip" onclick="setPrompt('I have been offered a promotion that requires 20% more travel, but comes with a 30% raise. Should I take it?')">Promotion &amp; Travel</span>
             <span class="prompt-chip" onclick="setPrompt('Should I take on an extra high workload freelance project?')">Freelance Workload</span>
           </div>
         </div>
@@ -86,12 +102,25 @@
           <div class="app-card-title" style="color: var(--accent);">Alter Predicts</div>
           <div class="metric-value" id="sim-prediction" style="font-size:20px; line-height:1.4;">Analyzing scenario...</div>
           <div class="metric-label" id="sim-confidence" style="margin-top:8px;">Dynamic confidence score will appear here</div>
+          <div id="sim-confidence-explain" style="margin-top:12px; padding:12px; border-radius:8px; background:rgba(255,255,255,0.03); font-size:13px; color:#ccc; display:none;"></div>
           
-          <div style="margin-top: 32px;">
+          <div style="margin-top: 28px;">
             <div class="app-card-title">Supporting Historical Evidence</div>
-            <div class="feed-list" id="sim-reasoning">
-            </div>
+            <div class="feed-list" id="sim-reasoning"></div>
           </div>
+        </div>
+
+        <!-- Prediction Feedback Controls -->
+        <div id="feedback-panel" class="app-panel" style="grid-column: 1 / -1; display:none;">
+          <div class="app-card-title">Prediction Feedback &amp; Outcome Verification</div>
+          <p class="metric-label" style="margin-bottom:14px;">Help Alter learn your real preferences. Only signed-in users can store isolated feedback.</p>
+          <input id="fb-chosen-action" type="text" class="app-input" placeholder="What action did you actually take? (e.g., Declined dinner / Studied 2 hours)">
+          <input id="fb-reason" type="text" class="app-input" placeholder="Optional reason or actual outcome...">
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <button id="fb-confirm-btn" type="button" class="app-btn">Accurate / Confirm</button>
+            <button id="fb-correct-btn" type="button" class="app-btn app-btn-secondary">Needs Correction</button>
+          </div>
+          <p id="fb-status" class="metric-label" style="margin-top:12px;"></p>
         </div>
       </div>
     </main>
@@ -99,13 +128,15 @@
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
 
+  <script src="/app/app-common.js"></script>
   <script>
+    let lastSimulation = null;
+
     function setPrompt(text) {
       document.getElementById('sim-input').value = text;
       document.getElementById('sim-btn').click();
     }
 
-    // Auto-run if query param passed from other pages
     document.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const q = params.get('q') || params.get('scenario');
@@ -120,8 +151,6 @@
     document.getElementById('sim-btn').addEventListener('click', async function() {
       const btn = this;
       let input = (document.getElementById('sim-input').value || '').trim();
-      
-      // If user clicks button without typing, default to the placeholder prompt
       if (!input) {
         input = "Should I accept the dinner invitation for Thursday night?";
         document.getElementById('sim-input').value = input;
@@ -135,42 +164,86 @@
       resultsDiv.classList.remove('hidden');
       resultsDiv.style.display = 'grid';
       document.getElementById('sim-prediction').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Simulating scenario against twin memory...';
-      document.getElementById('sim-confidence').innerText = 'Calculating similarity vectors across episodic and semantic memory...';
+      document.getElementById('sim-confidence').innerText = 'Calculating semantic similarity, profile weights, and evidence...';
+      document.getElementById('sim-confidence-explain').style.display = 'none';
       document.getElementById('sim-reasoning').innerHTML = '<p style="color:#888;">Retrieving relevant historical decisions...</p>';
+      document.getElementById('feedback-panel').style.display = 'none';
+      document.getElementById('fb-status').textContent = '';
 
       try {
+        const token = localStorage.getItem('alter_access_token') || '';
+        const reqHeaders = { 'Content-Type': 'application/json' };
+        if (token) reqHeaders['Authorization'] = `Bearer ${token}`;
+
         const res = await fetch('/api/simulate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: reqHeaders,
           body: JSON.stringify({ scenario: input })
         });
         
         if (!res.ok) throw new Error("Twin Engine API returned status " + res.status);
         const data = await res.json();
+        lastSimulation = { scenario: input, data };
         
         document.getElementById('sim-prediction').innerText = data.prediction;
-        document.getElementById('sim-confidence').innerHTML = `<strong style="color:#10b981;">Confidence: ${data.confidence}%</strong> &bull; Generated dynamically by Twin Engine`;
+        const modelLabel = data.embedding_model ? ` &bull; ${data.embedding_model}` : '';
+        document.getElementById('sim-confidence').innerHTML =
+          `<strong style="color:#10b981;">Confidence: ${data.confidence}%</strong>${modelLabel}` +
+          (data.explanation ? `<div style="margin-top:8px; color:#ccc; font-size:13px;">${data.explanation}</div>` : '');
+
+        const explainEl = document.getElementById('sim-confidence-explain');
+        if (data.confidence_breakdown) {
+          const cb = data.confidence_breakdown;
+          const unc = data.uncertainty || {};
+          const mlText = cb.model_probability_pct !== null && cb.model_probability_pct !== undefined
+            ? `Activity-Completion ML (${data.model_version}): ${cb.model_probability_pct}% (${cb.model_calibrated ? 'calibrated' : 'uncalibrated'}${unc.is_synthetic_model ? ', synthetic' : ''})`
+            : `ML Model: ${cb.ml_applicability === 'withheld_objective_mismatch' ? 'Withheld (objective mismatch)' : 'Not active or fallback only'}`;
+          const warnHtml = (unc.warnings && unc.warnings.length)
+            ? `<div style="margin-top:6px; color:#fcd34d; font-size:12px;">${unc.warnings.map(w => `Warning: ${w}`).join('<br>')}</div>`
+            : '';
+          explainEl.innerHTML =
+            `<strong>Confidence Breakdown:</strong> Heuristic Confidence: ${cb.heuristic_score ?? data.confidence}% &bull; ${mlText}<br>` +
+            `<span style="color:#aaa;">Top Similarity: ${cb.top_semantic_similarity ?? cb.mean_top_similarity} &bull; Evidence Agreement: ${cb.evidence_agreement} &bull; Feedback Alignment: ${cb.feedback_alignment}</span><br>` +
+            `<span style="color:#888;">${cb.calibration_note}</span>` +
+            warnHtml;
+          explainEl.style.display = 'block';
+        }
         
         const reasoningList = document.getElementById('sim-reasoning');
         reasoningList.innerHTML = '';
+
+        if (data.contextual_factors && data.contextual_factors.length > 0) {
+          reasoningList.innerHTML += `
+            <div class="feed-item">
+              <div class="feed-icon"><span class="badge badge-known">Context</span></div>
+              <div class="feed-content">
+                <p>${data.contextual_factors.join(' &bull; ')}</p>
+                <div class="feed-meta">Contextual &amp; Profile Signals</div>
+              </div>
+            </div>
+          `;
+        }
         
         if (data.reasoning && data.reasoning.length > 0) {
           data.reasoning.forEach(r => {
             const badgeType = r.is_inferred ? 'badge-inferred' : 'badge-known';
             const badgeText = r.is_inferred ? 'Inferred' : 'Known';
+            const simText = typeof r.similarity === 'number' ? ` &bull; Similarity: ${(r.similarity * 100).toFixed(1)}%` : '';
             reasoningList.innerHTML += `
               <div class="feed-item">
                 <div class="feed-icon"><span class="badge ${badgeType}">${badgeText}</span></div>
                 <div class="feed-content">
                   <p>${r.content}</p>
-                  <div class="feed-meta">${r.type.toUpperCase()} Memory Match</div>
+                  <div class="feed-meta">${r.type.toUpperCase()} Memory Match${simText}</div>
                 </div>
               </div>
             `;
           });
         } else {
-          reasoningList.innerHTML = '<p style="color:#aaa;">No conflicting historical memories detected.</p>';
+          reasoningList.innerHTML += '<p style="color:#aaa;">No conflicting historical memories detected.</p>';
         }
+
+        document.getElementById('feedback-panel').style.display = 'block';
         
       } catch(e) {
         document.getElementById('sim-prediction').innerText = "Simulation Notice";
@@ -182,6 +255,56 @@
         btn.disabled = false;
       }
     });
+
+    async function sendFeedback(isCorrect) {
+      const statusEl = document.getElementById('fb-status');
+      const token = localStorage.getItem('alter_access_token') || '';
+      if (!token) {
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = 'Please sign in on Settings -> Account & Calendar before submitting personal feedback.';
+        return;
+      }
+      if (!lastSimulation) return;
+
+      const chosen = (document.getElementById('fb-chosen-action').value || '').trim() ||
+        (isCorrect ? 'Followed predicted recommendation' : 'Chose alternative action');
+      const reason = (document.getElementById('fb-reason').value || '').trim() || null;
+
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            scenario: lastSimulation.scenario,
+            prediction: lastSimulation.data.prediction,
+            chosen_action: chosen,
+            reason: reason,
+            outcome: reason,
+            correct: isCorrect,
+            prediction_id: lastSimulation.data.prediction_id || null
+          })
+        });
+        const resData = await res.json();
+        if (!res.ok) {
+          statusEl.style.color = '#fca5a5';
+          statusEl.textContent = resData.detail || 'Could not record feedback.';
+          return;
+        }
+        statusEl.style.color = '#6ee7b7';
+        statusEl.textContent = resData.contradiction_detected
+          ? 'Feedback recorded and profile updated (contradictory preference detected and damped).'
+          : 'Feedback recorded and your behavioral profile was updated.';
+      } catch (err) {
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = `Feedback request failed: ${err.message}`;
+      }
+    }
+
+    document.getElementById('fb-confirm-btn').addEventListener('click', () => sendFeedback(true));
+    document.getElementById('fb-correct-btn').addEventListener('click', () => sendFeedback(false));
   </script>
 </body>
 </html>

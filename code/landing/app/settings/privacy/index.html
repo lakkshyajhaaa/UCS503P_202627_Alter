@@ -3,51 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy — Alter App</title>
+  <title>Privacy Controls — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Privacy</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <h1 class="app-page-title">Privacy &amp; Isolation</h1>
+      <p class="app-page-sub">Local execution architecture: your data stays on your machine in SQLite.</p>
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Privacy will be rendered here.</p>
+        <div id="priv-body" class="feed-list"></div>
+        <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="/app/settings/data/index.html" class="app-btn app-btn-secondary" style="text-decoration:none;">Export or Clear Account Data</a>
+          <a href="/app/settings/account/index.html" class="app-btn app-btn-secondary" style="text-decoration:none;">Calendar Token Controls</a>
+        </div>
       </div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const me = window.alterCurrentUser;
+      let calText = 'Sign in to check Google Calendar link status.';
+      if (me) {
+        const res = await window.AlterApp.apiFetch('/calendar/status');
+        if (res.ok) {
+          const c = await res.json();
+          calText = c.connected ? 'Google Calendar connected (Fernet encrypted OAuth tokens stored locally).' : 'Google Calendar disconnected (no OAuth tokens stored).';
+        }
+      }
+      document.getElementById('priv-body').innerHTML = `
+        <div class="feed-item"><div class="feed-icon"><span class="badge badge-known">Account</span></div><div class="feed-content"><p>${me ? 'Isolated session: ' + esc(me.email) : 'Guest session (private records hidden)'}</p></div></div>
+        <div class="feed-item"><div class="feed-icon"><span class="badge badge-known">Calendar</span></div><div class="feed-content"><p>${esc(calText)}</p></div></div>
+      `;
+    });
+  </script>
 </body>
 </html>

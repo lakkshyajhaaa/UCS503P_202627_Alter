@@ -3,11 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Prediction Accuracy — Alter App</title>
+  <title>Model Readiness &amp; Evaluation — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
+  <style>
+    .eval-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    .eval-table th, .eval-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+    .eval-table th { color: #a1a1aa; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .eval-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .eval-badge-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .eval-badge-ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .eval-badge-best { background: rgba(99, 102, 241, 0.22); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.45); }
+    .bar-track { width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #818cf8, #38bdf8); border-radius: 4px; }
+    .cm-grid { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 8px; max-width: 340px; margin-top: 10px; }
+    .cm-cell { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 8px; padding: 10px; }
+    .cm-val { font-size: 20px; font-weight: 700; color: #f4f4f5; }
+    .cm-lbl { font-size: 11px; color: #a1a1aa; margin-top: 2px; }
+  </style>
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,7 +30,6 @@
   </div>
 
   <div class="app-layout">
-
   <aside class="sidebar">
     <div class="sidebar-logo">ALTER APP</div>
     <nav class="sidebar-nav">
@@ -24,30 +37,358 @@
         <div class="sidebar-nav-title">Engine</div>
         <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
         <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
+        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
+        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link active">Model Readiness</a>
         <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
       </div>
       <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
+        <div class="sidebar-nav-title">Memory &amp; Insights</div>
         <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
         <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
         <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
+        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
+        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
       </div>
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
         <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
   </aside>
 
     <main class="app-content">
-      <h1 class="app-page-title">Prediction Accuracy</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Prediction Accuracy will be rendered here.</p>
+      <h1 class="app-page-title">ML Evaluation &amp; Model Readiness</h1>
+      <p class="app-page-sub">Inspect dataset quality audits, chronological model benchmarks, feature importance, ablation experiments, and personalization readiness.</p>
+
+      <div class="app-grid" id="ml-cards">
+        <p style="color:#aaa;">Loading ML readiness and evaluation data...</p>
+      </div>
+
+      <div class="app-panel" id="audit-panel" style="margin-bottom:24px;">
+        <div class="app-card-title">Dataset Quality Audit &amp; Synthetic vs Real Limitations</div>
+        <div id="audit-body"><p class="metric-label">Loading dataset audit...</p></div>
+      </div>
+
+      <div class="app-panel" id="comparison-panel" style="margin-bottom:24px; overflow-x:auto;">
+        <div class="app-card-title">Controlled 5-Model Chronological Comparison (Validation &amp; Final Holdout Test)</div>
+        <div id="comparison-body"><p class="metric-label">Loading benchmark comparison...</p></div>
+      </div>
+
+      <div class="app-grid" style="margin-bottom:24px;">
+        <div class="app-panel" id="cm-panel">
+          <div class="app-card-title">Selected Model Confusion Matrix</div>
+          <div id="cm-body"><p class="metric-label">No evaluation snapshot yet.</p></div>
+        </div>
+        <div class="app-panel" id="importance-panel">
+          <div class="app-card-title">Permutation Feature Importance (Validation F1)</div>
+          <div id="importance-body"><p class="metric-label">No evaluation snapshot yet.</p></div>
+        </div>
+      </div>
+
+      <div class="app-panel" id="ablation-panel" style="margin-bottom:24px; overflow-x:auto;">
+        <div class="app-card-title">Feature Ablation Experiments</div>
+        <div id="ablation-body"><p class="metric-label">No evaluation snapshot yet.</p></div>
+      </div>
+
+      <div class="app-panel" style="margin-bottom:24px;">
+        <div class="app-card-title">Controlled Evaluation &amp; Training Controls</div>
+        <p class="metric-label" style="margin-bottom:16px;">Requires a signed-in admin session (`ADMIN_EMAILS`). Personalized user feedback training remains disabled until sufficient verified real-user outcomes exist.</p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <button id="eval-run-btn" class="app-btn" type="button">Run Phase 5 Benchmark</button>
+          <button id="eval-promote-btn" class="app-btn app-btn-secondary" type="button">Benchmark &amp; Promote Best</button>
+          <button id="train-ep-btn" class="app-btn app-btn-secondary" type="button">Train Episodic LR Baseline</button>
+          <button id="train-fb-btn" class="app-btn app-btn-secondary" type="button">Check / Train Feedback Model</button>
+        </div>
+        <pre id="train-output" style="margin-top:16px; color:#ccc; font-size:12px; white-space:pre-wrap;"></pre>
+      </div>
+
+      <div class="app-panel" style="margin-bottom:24px; overflow-x:auto;">
+        <div class="app-card-title">Registered Model Versions &amp; Rollback (Admin)</div>
+        <div id="models-registry-body"><p class="metric-label">Sign in as admin to view and roll back registered model versions.</p></div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function pct(val) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
+      return `${(Number(val) * 100).toFixed(1)}%`;
+    }
+
+    function num(val, digits = 4) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
+      return Number(val).toFixed(digits);
+    }
+
+    function renderConfusionGrid(label, metricsObj) {
+      if (!metricsObj || !metricsObj.confusion_matrix) return '';
+      const cm = metricsObj.confusion_matrix;
+      return `
+        <div style="margin-bottom:14px;">
+          <div class="metric-label" style="margin-bottom:6px;">${esc(label)} (TN/FP/FN/TP)</div>
+          <div class="cm-grid">
+            <div class="cm-cell"><div class="cm-val">${esc(cm[0][0])}</div><div class="cm-lbl">True Incomplete (TN)</div></div>
+            <div class="cm-cell"><div class="cm-val">${esc(cm[0][1])}</div><div class="cm-lbl">False Completed (FP)</div></div>
+            <div class="cm-cell"><div class="cm-val">${esc(cm[1][0])}</div><div class="cm-lbl">False Incomplete (FN)</div></div>
+            <div class="cm-cell"><div class="cm-val">${esc(cm[1][1])}</div><div class="cm-lbl">True Completed (TP)</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadEvaluationDashboard() {
+      const cards = document.getElementById('ml-cards');
+      const auditBody = document.getElementById('audit-body');
+      const compBody = document.getElementById('comparison-body');
+      const cmBody = document.getElementById('cm-body');
+      const impBody = document.getElementById('importance-body');
+      const ablBody = document.getElementById('ablation-body');
+
+      const token = localStorage.getItem('alter_access_token') || '';
+      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+
+      try {
+        const res = await fetch('/api/ml/evaluation', { headers });
+        const data = await res.json();
+        const ep = data.readiness.episodic_baseline;
+        const fb = data.readiness.user_feedback_learning;
+        const audit = data.dataset_audit;
+        const latest = data.latest_evaluation;
+        const active = ep.active_model;
+        const activeM = active ? active.metrics : null;
+
+        cards.innerHTML = `
+          <div class="app-card">
+            <div class="app-card-title">Synthetic Episodic Dataset</div>
+            <div class="metric-value">${esc(ep.total_samples)}</div>
+            <div class="metric-label">${esc(ep.positive_completed)} completed / ${esc(ep.negative_incomplete)} incomplete &bull; <span class="eval-badge eval-badge-warn">Synthetic Only</span></div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-title">Personalized Feedback Readiness</div>
+            <div class="metric-value">${esc(fb.usable_training_samples)} / ${esc(fb.min_required)}</div>
+            <div class="metric-label">Status: ${esc(fb.status)} &bull; Real outcomes: ${esc(fb.verified_outcome_records)}</div>
+            <div class="metric-label" style="margin-top:6px; font-size:11px;">${esc(fb.threshold_note || '')}</div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-title">Active Registered Model</div>
+            <div class="metric-value">${activeM ? esc(pct(activeM.f1_score)) + ' Val F1' : 'None Active'}</div>
+            <div class="metric-label">${active ? `${esc(active.model_type)} (${esc(active.version)}) &bull; Personalized: ${active.is_personalized ? 'Yes' : 'No'}` : 'Run Benchmark & Promote Best (admin) to activate a model.'}</div>
+          </div>
+        `;
+
+        if (audit) {
+          const cls = audit.class_distribution || {};
+          const flex = audit.flexible_subset || {};
+          const miss = audit.missing_values || {};
+          const activeLims = (active && active.limitations && active.limitations.length)
+            ? active.limitations
+            : (latest && latest.limitations ? latest.limitations : []);
+          auditBody.innerHTML = `
+            <p class="metric-label" style="color:#fcd34d; margin-bottom:10px;">
+              <strong>Scope Warning:</strong> ${esc(audit.accuracy_inflation_diagnosis)}
+            </p>
+            <p class="metric-label" style="margin-bottom:8px;">
+              <strong>Dataset Version:</strong> ${esc(audit.dataset_version)} &bull;
+              <strong>Imbalance (0:1):</strong> ${esc(cls.imbalance_ratio_neg_to_pos)}x (${esc(cls.incomplete_0)} incomplete / ${esc(cls.completed_1)} completed) &bull;
+              <strong>Uniform Categories (100% incomplete_0):</strong> ${esc((audit.uniform_label_categories || []).join(', '))} (${esc(audit.uniform_category_rows)} rows / ${esc(pct(audit.uniform_category_share))})
+            </p>
+            <p class="metric-label" style="margin-bottom:8px;">
+              <strong>Flexible Categories:</strong> ${esc((flex.categories || []).join(', '))} (${esc(flex.rows)} rows, completion rate ${esc(pct(flex.completion_rate))}) &bull;
+              <strong>Missing Metadata:</strong> energy=${esc(miss.energy_level_missing)}, distraction=${esc(miss.distraction_level_missing)} (excluded to avoid sparsity/leakage) &bull;
+              <strong>Exact Duplicates:</strong> ${esc((audit.duplicate_records || {}).duplicate_exact_contents ?? 0)}
+            </p>
+            ${activeLims.length ? `<ul style="margin:8px 0 0 18px; color:#d4d4d8; font-size:12px;">${activeLims.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+          `;
+        }
+
+        if (!latest || !latest.comparison_results) {
+          compBody.innerHTML = '<p class="metric-label">No stored Phase 5 benchmark run yet. Click <strong>Run Phase 5 Benchmark</strong> as an admin to execute the chronological 5-model comparison and ablations.</p>';
+          cmBody.innerHTML = '<p class="metric-label">Run Phase 5 Benchmark to inspect confusion matrices.</p>';
+          impBody.innerHTML = '<p class="metric-label">Run Phase 5 Benchmark to inspect feature importance.</p>';
+          ablBody.innerHTML = '<p class="metric-label">Run Phase 5 Benchmark to inspect feature ablations.</p>';
+          return;
+        }
+
+        const sp = latest.split_summary || {};
+        const rowsHtml = latest.comparison_results.map(r => {
+          const v = r.validation || {};
+          const t = r.test || {};
+          const isBest = r.model_name === latest.best_model_name;
+          return `
+            <tr>
+              <td>
+                <strong>${esc(r.model_name)}</strong>
+                ${isBest ? ' <span class="eval-badge eval-badge-best">Best (Val)</span>' : ''}
+                ${r.calibration_applied ? ' <span class="eval-badge eval-badge-ok">Calibrated</span>' : ''}
+              </td>
+              <td>${esc(pct(v.accuracy))} / ${esc(pct(t.accuracy))}</td>
+              <td>${esc(pct(v.balanced_accuracy))} / ${esc(pct(t.balanced_accuracy))}</td>
+              <td>${esc(pct(v.f1_score))} / ${esc(pct(t.f1_score))}</td>
+              <td>${esc(num(v.roc_auc, 3))} / ${esc(num(t.roc_auc, 3))}</td>
+              <td>${esc(num(v.pr_auc, 3))} / ${esc(num(t.pr_auc, 3))}</td>
+              <td>${esc(num(v.brier_score, 4))} / ${esc(num(t.brier_score, 4))}</td>
+              <td>${esc(num(v.train_time_ms, 1))}ms</td>
+            </tr>
+          `;
+        }).join('');
+
+        compBody.innerHTML = `
+          <p class="metric-label" style="margin-bottom:8px;">
+            Split: Chronological 60/20/20 (Train=${esc(sp.train_count)}, Val=${esc(sp.validation_count)}, Test=${esc(sp.test_count)}) &bull;
+            Run ID: ${esc(latest.evaluation_id)} &bull; Selected on Validation: <strong>${esc(latest.best_model_name)}</strong>
+          </p>
+          <table class="eval-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy (Val / Test)</th>
+                <th>Balanced Acc</th>
+                <th>F1 Score</th>
+                <th>ROC AUC</th>
+                <th>PR AUC</th>
+                <th>Brier Score</th>
+                <th>Train Time</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+
+        const bestRep = latest.best_model_report || {};
+        cmBody.innerHTML = `
+          ${renderConfusionGrid(`Validation (${latest.best_model_name})`, bestRep.validation)}
+          ${renderConfusionGrid(`Final Holdout Test (${latest.best_model_name})`, bestRep.test)}
+        `;
+
+        const perms = (latest.permutation_importance || []).slice(0, 8);
+        const maxImp = Math.max(0.01, ...perms.map(p => Math.abs(p.importance_mean || 0)));
+        impBody.innerHTML = perms.map(p => {
+          const widthPct = Math.max(0, Math.min(100, ((p.importance_mean || 0) / maxImp) * 100));
+          return `
+            <div style="margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:#e4e4e7; margin-bottom:4px;">
+                <span>${esc(p.feature)}</span>
+                <span>${esc(num(p.importance_mean, 4))} &plusmn; ${esc(num(p.importance_std, 4))}</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${widthPct.toFixed(1)}%;"></div></div>
+            </div>
+          `;
+        }).join('');
+
+        const ablRows = (latest.ablation_results || []).map(a => `
+          <tr>
+            <td><strong>${esc(a.ablation_group)}</strong></td>
+            <td>${esc(a.kept_feature_count)}</td>
+            <td>${esc(pct(a.validation.accuracy))} / ${esc(pct(a.test.accuracy))}</td>
+            <td>${esc(pct(a.validation.balanced_accuracy))} / ${esc(pct(a.test.balanced_accuracy))}</td>
+            <td>${esc(pct(a.validation.f1_score))} / ${esc(pct(a.test.f1_score))}</td>
+            <td>${esc(num(a.validation.brier_score, 4))} / ${esc(num(a.test.brier_score, 4))}</td>
+          </tr>
+        `).join('');
+
+        ablBody.innerHTML = `
+          <table class="eval-table">
+            <thead>
+              <tr>
+                <th>Ablation Experiment (Logistic Regression)</th>
+                <th>Features</th>
+                <th>Accuracy (Val / Test)</th>
+                <th>Balanced Acc (Val / Test)</th>
+                <th>F1 Score (Val / Test)</th>
+                <th>Brier (Val / Test)</th>
+              </tr>
+            </thead>
+            <tbody>${ablRows}</tbody>
+          </table>
+        `;
+      } catch (e) {
+        cards.innerHTML = `<p style="color:#fca5a5;">Error loading ML evaluation: ${esc(e.message)}</p>`;
+      }
+      await loadRegisteredModels();
+    }
+
+    async function loadRegisteredModels() {
+      const regBody = document.getElementById('models-registry-body');
+      const token = localStorage.getItem('alter_access_token') || '';
+      if (!token) {
+        regBody.innerHTML = '<p class="metric-label">Sign in as an administrator (`ADMIN_EMAILS`) to view registered versions and trigger rollbacks.</p>';
+        return;
+      }
+      try {
+        const res = await fetch('/api/ml/models', { headers: { 'Authorization': `Bearer ${token}` } });
+        if (res.status === 403) {
+          regBody.innerHTML = '<p class="metric-label">Admin privileges required (`ADMIN_EMAILS`) to manage registered models.</p>';
+          return;
+        }
+        if (!res.ok) return;
+        const models = await res.json();
+        if (!models.length) {
+          regBody.innerHTML = '<p class="metric-label">No models registered yet. Click <strong>Benchmark &amp; Promote Best</strong> to initialize an eligible synthetic baseline.</p>';
+          return;
+        }
+        regBody.innerHTML = `
+          <table class="eval-table">
+            <thead><tr><th>Version</th><th>Type</th><th>Personalized</th><th>Val F1</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              ${models.map(m => `
+                <tr>
+                  <td><code>${esc(m.version)}</code></td>
+                  <td>${esc(m.model_type)}</td>
+                  <td>${m.is_personalized ? 'Yes' : 'No (Synthetic)'}</td>
+                  <td>${esc(pct((m.metrics || {}).f1_score))}</td>
+                  <td>${m.is_active ? '<span class="eval-badge eval-badge-ok">Active</span>' : '<span class="eval-badge eval-badge-warn">Inactive</span>'}</td>
+                  <td>${m.is_active ? '—' : `<button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="rollbackVersion('${esc(m.version)}')">Activate / Rollback</button>`}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (e) {}
+    }
+
+    async function rollbackVersion(version) {
+      if (!window.confirm(`Roll back active model to ${version}?`)) return;
+      await callAdminEndpoint('/api/ml/rollback', { version }, `rollback to ${version}`);
+    }
+
+    async function callAdminEndpoint(url, payload, label) {
+      const out = document.getElementById('train-output');
+      const token = localStorage.getItem('alter_access_token') || '';
+      if (!token) {
+        out.textContent = 'Sign in with an admin account on Settings -> Account & Calendar first.';
+        return;
+      }
+      out.textContent = `Running ${label}...`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+      await loadEvaluationDashboard();
+    }
+
+    document.getElementById('eval-run-btn').addEventListener('click', () => callAdminEndpoint('/api/ml/evaluate', { promote_best: false }, 'Phase 5 benchmark'));
+    document.getElementById('eval-promote-btn').addEventListener('click', () => callAdminEndpoint('/api/ml/evaluate', { promote_best: true }, 'Phase 5 benchmark & promote'));
+    document.getElementById('train-ep-btn').addEventListener('click', () => callAdminEndpoint('/api/ml/train', { target: 'episodic' }, 'episodic LR baseline'));
+    document.getElementById('train-fb-btn').addEventListener('click', () => callAdminEndpoint('/api/ml/train', { target: 'feedback' }, 'feedback readiness check'));
+    document.addEventListener('DOMContentLoaded', loadEvaluationDashboard);
+  </script>
 </body>
 </html>

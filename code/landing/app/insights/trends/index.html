@@ -3,51 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trends — Alter App</title>
+  <title>Behavioral Trends — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Trends</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Trends will be rendered here.</p>
-      </div>
+      <h1 class="app-page-title">Behavioral Trends</h1>
+      <p class="app-page-sub">Observed longitudinal shift and prediction accuracy verification trends.</p>
+      <div class="app-grid" id="trends-grid"><p style="color:#aaa;">Loading trends...</p></div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const res = await window.AlterApp.apiFetch('/insights/summary');
+      if (!res.ok) return;
+      const d = await res.json();
+      const cs = d.chronological_shift || {};
+      const up = d.user_prediction_stats || {};
+      document.getElementById('trends-grid').innerHTML = `
+        <div class="app-card"><div class="app-card-title">First Half Completion</div><div class="metric-value">${esc(cs.first_half_completion_pct)}%</div><div class="metric-label">First 30 days of historical log</div></div>
+        <div class="app-card"><div class="app-card-title">Second Half Completion</div><div class="metric-value">${esc(cs.second_half_completion_pct)}%</div><div class="metric-label">Delta: ${cs.delta_pct >= 0 ? '+' : ''}${esc(cs.delta_pct)}%</div></div>
+        <div class="app-card"><div class="app-card-title">Your Verified Outcomes</div><div class="metric-value">${esc(up.verified_outcomes ?? 0)}</div><div class="metric-label">Out of ${esc(up.total_predictions ?? 0)} predictions</div></div>
+      `;
+    });
+  </script>
 </body>
 </html>

@@ -667,10 +667,138 @@ and continuously develop a more useful digital representation of its user.
 
 ---
 
-# Project Status
+# Implemented Local System Documentation (Phases 1–6)
 
-**Status:** In Development
+**Status:** Complete (Local Execution Ready)  
+**Primary Stack:** FastAPI + SQLAlchemy (SQLite) + `sentence-transformers/all-MiniLM-L6-v2` + scikit-learn + Vanilla HTML/CSS/JS  
+**Preserved Dataset:** `671` original memories (`663` synthetic episodic schedule logs spanning `2026-09-01` to `2026-10-30`, `7` semantic rules, `1` behavioral note) with `671` stored 384-dimensional MiniLM embeddings.
 
-**Current Stage:** Requirements & Architecture
+---
 
-**Next Milestone:** Design and implementation of the Personal Memory System.
+## System Architecture
+
+```text
+Browser UI (code/landing/)
+  ├── Auth Pages (/auth/sign-in, /auth/sign-up) -> /api/login, /api/register, /api/logout
+  ├── Shared Client Core (/app/app-common.js)  -> Unified Nav, JWT Bearer Auth, XSS Escaping
+  └── FastAPI API & Static Server (code/src/main.py)
+        ├── auth_routes.py      (bcrypt hashing, HS256 JWT auth, ADMIN_EMAILS RBAC)
+        ├── app_routes.py       (private memories, goals, knowledge graph, timeline, insights, export)
+        ├── retrieval.py        (all-MiniLM-L6-v2 semantic cosine retrieval + user isolation)
+        ├── embeddings.py       (384-d MiniLM loader, cache, DB backfill, offline fallback)
+        ├── prediction.py       (hybrid decision prediction + objective gating + abstention)
+        ├── profiling.py        (recency-weighted behavioral profile + preference learning)
+        ├── feedback_routes.py  (deduplicated feedback, contradiction check, outcome verification)
+        ├── calendar.py/.py     (Google OAuth 2.0, Fernet encryption, DB OAuthState nonces, TTL cache)
+        ├── proactive.py/.py    (non-overlapping daily plan, recommendations, AP/thread reminders)
+        ├── ml_pipeline.py      (ModelRegistry versioning, promotion gating, safe rollback)
+        └── evaluation.py       (dataset audit, chronological 60/20/20 split, 5-model benchmark)
+```
+
+---
+
+## Database Schema Overview (`code/src/alter_db.sqlite`)
+
+- **Core Baseline (Preserved):** `memories`, `simulation_logs`
+- **Phase 1 Auth, Calendar & Feedback:** `users`, `oauth_tokens` (Fernet-encrypted `encrypted_access_token` & `encrypted_refresh_token`), `feedback`
+- **Phase 2 Semantic Embeddings & Isolation:** `memory_embeddings` (384-dim vectors keyed by `(memory_id, model_name)`), `memory_ownership` (per-user isolation for private memories)
+- **Phase 3 Behavioral Profiling & ML Registry:** `user_preferences`, `user_profiles`, `prediction_records`, `model_registry` (extended in Phase 5 with `dataset_version`, `feature_config`, `limitations`, `is_personalized`)
+- **Phase 4 Proactive Routine & Local Reminders:** `proactive_recommendations`, `daily_plans`, `proactive_reminders`
+- **Phase 5 ML Evaluation:** `evaluation_runs`
+- **Phase 6 Persistent OAuth State & Goals:** `oauth_states` (expiring single-use DB nonces), `user_goals`
+
+---
+
+## Semantic Memory, Profiling & Context-Aware Prediction
+
+1. **MiniLM Semantic Embeddings:** `code/src/embeddings.py` encodes queries and memories locally with `sentence-transformers/all-MiniLM-L6-v2` (384-dim unit vectors stored in `memory_embeddings`). If HuggingFace weights are unavailable offline without cache, a deterministic hash fallback ensures non-crashing degraded operation and reports `fallback_used=True`.
+2. **User Isolation:** Shared baseline memories (`671` rows without `memory_ownership` entries) are readable in baseline views, while all user-created memories, feedback, goals, preferences, predictions, plans, reminders, and calendar tokens are scoped strictly by `user_id`. Users cannot mutate or delete shared baseline memories.
+3. **Behavioral Profiling & Feedback:** Feedback is deduplicated via SHA-256 (`dedup_hash`), checked for high-similarity contradictions (`cosine >= 0.70`), and linked to `prediction_records`. Confirmed outcomes update recency-weighted category and time-window scores (`UserProfile`), while unverified predictions remain excluded from confirmed behavior.
+4. **Hybrid Prediction & Uncertainty:** `predict_decision()` combines semantic retrieval, user feedback overrides, calendar availability, user profile weights, and (when applicable) the active ML model. Semantic similarity, heuristic confidence, and ML completion probability are reported separately. Scenarios outside the episodic activity-completion objective (e.g., career relocation) withhold synthetic completion probabilities (`ml_applicability: "withheld_objective_mismatch"`), flag `unseen_category` / `low_confidence`, and abstain when evidence is weak.
+
+---
+
+## Machine Learning Evaluation Results (Chronological 60 / 20 / 20 Split)
+
+- **Dataset Quality Audit (`episodic-v1-663-8f5f99e2`):** `663` chronological episodic records (`486` `incomplete_0`, `177` `completed_1`, `2.75:1` imbalance; `0` duplicates; `420` missing `energy_level` / `distraction_level` metadata excluded to avoid sparsity/post-hoc leakage). Crucially, `376 / 663` rows (`56.7%`) belong to `Routine`, `Travel`, and `Break` with **100% `incomplete_0`** labels, whereas flexible-category variance lives in `287` rows (`Academic`, `Leisure`, `Personal`, `Content`, `Skill`).
+- **Benchmark Comparison (`TimeSeriesSplit(n_splits=3)` on Train `397`, selected on Validation `133`, evaluated untouched on Final Test `133`):**
+  - `majority_baseline`: Val Acc `0.6992` (F1 `0.0000`) | Test Acc `0.7368` (F1 `0.0000`)
+  - `logistic_regression`: Val Acc `0.9173` (F1 `0.8791`, Brier `0.0611`) | Test Acc `0.9023` (F1 `0.8434`, Brier `0.0721`)
+  - `random_forest`: Val Acc `0.9173` (F1 `0.8791`, Brier `0.0637`) | Test Acc `0.9023` (F1 `0.8434`, Brier `0.0741`)
+  - **`gradient_boosting` (Best Validation, Calibrated):** Val Acc `0.9248` (Bal Acc `0.9462`, F1 `0.8889`, ROC AUC `0.9704`, PR AUC `0.9291`, Brier `0.0614`) | Test Acc `0.9098` (Bal Acc `0.9296`, F1 `0.8500`, ROC AUC `0.9761`, PR AUC `0.9390`, Brier `0.0607`). On flexible categories only (`58` test rows): Test Acc `0.7931`, Test F1 `0.8500`.
+  - `hist_gradient_boosting` (Calibrated): Val Acc `0.9248` (F1 `0.8837`, Brier `0.0658`) | Test Acc `0.9023` (F1 `0.8267`, Brier `0.0663`)
+- **Feature Importance & Ablation:** Top permutation features are `cat_routine_travel_break` (`0.3711`), `is_fixed_commitment` (`0.3072`), and `category_completion_rate` (`0.2136`). Removing category features drops Logistic Regression accuracy from `0.9173 -> 0.7669` (Val) and `0.9023 -> 0.7820` (Test), confirming synthetic schedule dependency.
+- **Personalization Policy:** Personalized feedback training stays disabled (`status: "disabled_insufficient_data"`) until verified user prediction outcomes reach the minimum readiness threshold (`20` is treated as an initial readiness threshold, not statistical sufficiency), and synthetic episodic models are permanently flagged `is_personalized = False`.
+
+---
+
+## Local Setup & Windows Startup Workflow
+
+### 1. Prerequisites & Virtual Environment
+Use the existing Python 3.11 virtual environment (do **not** install into global system Python):
+```powershell
+.venv\Scripts\python.exe --version
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 2. Environment Configuration (`.env`)
+Copy `.env.example` to `.env` in the repository root and configure:
+```powershell
+# Generate JWT_SECRET:
+.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+# Generate separate ENCRYPTION_KEY:
+.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+Set `ADMIN_EMAILS=your-admin@example.com` to grant administrative access to `/api/ml/evaluate`, `/api/ml/train`, `/api/ml/models`, `/api/ml/rollback`, and `/api/embeddings/backfill` (when unset, admin routes deny all users with `403`).
+
+### 3. Database Migrations (Idempotent & Non-Destructive)
+All migrations create timestamped SQLite backups and preserve the 671 original memories and embeddings:
+```powershell
+.venv\Scripts\python.exe scripts\migrate_006_phase6_final.py
+```
+
+### 4. Start the Local Server
+The application starts cleanly even without Google Calendar credentials and without an active trained ML model:
+```powershell
+.\scripts\start_local.ps1
+# Or directly:
+.venv\Scripts\python.exe -m uvicorn code.src.main:app --host 127.0.0.1 --port 8000
+```
+Open `http://127.0.0.1:8000` in your browser.
+
+### 5. Google Calendar OAuth Setup (Optional)
+1. In Google Cloud Console, enable the **Google Calendar API**.
+2. Create an **OAuth 2.0 Web Application** Client ID.
+3. Add the **exact** Authorized Redirect URI:
+   `http://localhost:8000/api/auth/google/callback`
+4. Place `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env`, restart the server, sign in on **Account & Calendar** (`/app/settings/account/index.html`), and click **Connect Google Calendar**.
+5. Creating calendar events requires explicit `confirmed=true` user confirmation and performs overlap/duplicate detection.
+
+### 6. Optional Controlled ML Initialization
+To run the Phase 5 benchmark and register/activate the synthetic episodic baseline locally:
+```powershell
+.venv\Scripts\python.exe scripts\init_local_ml.py --promote
+```
+*(Or sign in with an email listed in `ADMIN_EMAILS` and click **Benchmark & Promote Best** on `/app/decisions/prediction-accuracy/index.html`.)*
+
+---
+
+## Security Architecture Summary
+- **Separate Secrets:** `JWT_SECRET` (HS256 token signing) and `ENCRYPTION_KEY` (Fernet token encryption) are strictly validated to be distinct.
+- **Persistent OAuth State:** Google OAuth uses a signed state JWT + HttpOnly cookie + persistent SQLite `oauth_states` table enforcing single-use consumption and 10-minute expiration.
+- **Access Control & Headers:** Strict per-user ownership checks, default-deny admin endpoints (`ADMIN_EMAILS`), explicit `CORS_ORIGINS`, defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), safe path-confined model artifact loading, and DOM HTML escaping (`AlterApp.esc`) across frontend pages.
+
+---
+
+## Known Limitations & Future Improvements
+- **Synthetic Episodic Dataset:** The 663 episodic logs come from a synthetic student routine where fixed blocks (`Routine`, `Travel`, `Break`) always fail (`incomplete_0`); genuine personalization activates only after real verified user outcomes accumulate.
+- **Local OAuth Testing:** Live Google OAuth token exchange requires supplying real `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` credentials in `.env` and completing Google consent in a browser.
+- **Future Work:** Multi-week real-user study logging genuine verified outcomes, personalized transfer learning over user feedback history, and richer recurring calendar rule support.
+
+---
+
+## Troubleshooting
+- **Module shadowing (`code` / `calendar`):** Always start commands from the repository root (`d:\UCS503P_202627_Alter-master\UCS503P_202627_Alter-master`) using `.venv\Scripts\python.exe -m uvicorn code.src.main:app` rather than running inside `code/src/`.
+- **403 on ML Admin Buttons:** Ensure the logged-in user's email is listed in `ADMIN_EMAILS` inside `.env` and restart `uvicorn`.
+- **Google Calendar `503` Error:** Expected when `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are unset; schedule planning and reminders continue functioning using local schedule analysis.
+

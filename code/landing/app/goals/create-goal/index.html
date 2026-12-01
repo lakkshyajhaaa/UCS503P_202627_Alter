@@ -7,47 +7,53 @@
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
       <h1 class="app-page-title">Create Goal</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <p class="app-page-sub">Define a trackable personal objective aligned with your schedule.</p>
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Create Goal will be rendered here.</p>
+        <form id="cg-form">
+          <label for="cg-title" class="metric-label">Goal Title</label>
+          <input id="cg-title" type="text" class="app-input" placeholder="e.g. Complete Machine Learning coursework" style="margin-top:6px;" required>
+          <label for="cg-cat" class="metric-label">Category</label>
+          <input id="cg-cat" type="text" class="app-input" value="Academic" style="margin-top:6px;">
+          <label for="cg-desc" class="metric-label">Description</label>
+          <textarea id="cg-desc" rows="3" class="app-input" placeholder="Optional details or weekly cadence..." style="margin-top:6px;"></textarea>
+          <label for="cg-date" class="metric-label">Target Date</label>
+          <input id="cg-date" type="date" class="app-input" style="margin-top:6px;">
+          <button type="submit" class="app-btn">Save Goal</button>
+          <a href="/app/goals/active-goals/index.html" class="app-btn app-btn-secondary" style="margin-left:8px;text-decoration:none;">View All Goals</a>
+        </form>
+        <p id="cg-msg" class="metric-label" style="margin-top:12px;"></p>
       </div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.getElementById('cg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('cg-msg');
+      if (!window.AlterApp.getToken()) { msg.textContent = 'Sign in first to save a goal.'; return; }
+      const res = await window.AlterApp.apiFetch('/goals', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: document.getElementById('cg-title').value.trim(),
+          category: document.getElementById('cg-cat').value.trim() || 'Personal',
+          description: document.getElementById('cg-desc').value.trim() || null,
+          target_date: document.getElementById('cg-date').value || null
+        })
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); msg.textContent = d.detail || 'Save failed.'; return; }
+      msg.textContent = 'Goal created successfully.';
+      document.getElementById('cg-form').reset();
+    });
+  </script>
 </body>
 </html>

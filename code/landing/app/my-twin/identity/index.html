@@ -3,51 +3,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Identity — Alter App</title>
+  <title>My Twin Identity — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Identity</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Identity will be rendered here.</p>
-      </div>
+      <h1 class="app-page-title">Twin Identity &amp; Learned Profile</h1>
+      <p class="app-page-sub">Summary of stored user account, behavioral consistency, and active baseline stats.</p>
+      <div class="app-panel"><div id="mt-id-body" class="feed-list"><p style="color:#aaa;">Loading identity summary...</p></div></div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const me = window.alterCurrentUser;
+      const sumRes = await window.AlterApp.apiFetch('/memories/summary');
+      const sum = sumRes.ok ? await sumRes.json() : {};
+      let profHtml = '<p class="metric-label">Sign in to inspect your personal learned behavioral profile.</p>';
+      if (me) {
+        const pRes = await window.AlterApp.apiFetch('/profile');
+        if (pRes.ok) {
+          const p = await pRes.json();
+          profHtml = `<div class="feed-item"><div class="feed-icon"><span class="badge badge-known">Profile</span></div><div class="feed-content"><p>${esc(me.email)}</p><div class="feed-meta">Behavioral consistency: ${esc(p.behavioral_consistency)} &bull; Positive feedback: ${esc(p.positive_feedback_count)} &bull; Negative feedback: ${esc(p.negative_feedback_count)}</div></div></div>`;
+        }
+      }
+      document.getElementById('mt-id-body').innerHTML = profHtml + `
+        <div class="feed-item"><div class="feed-icon"><span class="badge badge-known">Memories</span></div><div class="feed-content"><p>${esc(sum.total_memories ?? 0)} accessible memories indexed</p><div class="feed-meta">${esc(sum.semantic_count ?? 0)} semantic &bull; ${esc(sum.episodic_count ?? 0)} episodic &bull; ${esc(sum.behavioral_count ?? 0)} behavioral</div></div></div>
+      `;
+    });
+  </script>
 </body>
 </html>

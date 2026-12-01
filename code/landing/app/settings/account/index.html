@@ -5,6 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Account — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
+  <style>
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      display: none;
+    }
+    .status-banner.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .status-banner.error {
+      display: block;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+  </style>
 </head>
 <body>
   <!-- Cinematic Background -->
@@ -35,19 +62,333 @@
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
         <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link active">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
   </aside>
 
     <main class="app-content">
-      <h1 class="app-page-title">Account</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Account will be rendered here.</p>
+      <h1 class="app-page-title">Account &amp; Integrations</h1>
+      <p class="app-page-sub">Sign in to isolate your Twin data and connect your Google Calendar.</p>
+
+      <div id="status-banner" class="status-banner" role="alert"></div>
+
+      <!-- Authentication Panel -->
+      <div class="app-panel" style="margin-bottom: 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div class="app-card-title" style="margin-bottom:0;">Account Session</div>
+          <span id="auth-badge" class="badge badge-inferred">Signed Out</span>
+        </div>
+
+        <div id="auth-signed-in-view" style="display:none; margin-top:16px;">
+          <p style="color:#ddd; font-size:14px;">Signed in as <strong id="user-email-display"></strong></p>
+          <div class="btn-row">
+            <button id="sign-out-btn" type="button" class="app-btn app-btn-secondary">Sign Out</button>
+          </div>
+        </div>
+
+        <div id="auth-signed-out-view" style="margin-top:16px;">
+          <input id="auth-email" type="email" class="app-input" placeholder="Email address" autocomplete="email">
+          <input id="auth-password" type="password" class="app-input" placeholder="Password (min 6 characters)" autocomplete="current-password">
+          <div class="btn-row">
+            <button id="login-btn" type="button" class="app-btn">Sign In</button>
+            <button id="register-btn" type="button" class="app-btn app-btn-secondary">Create Account</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Google Calendar Integration Panel -->
+      <div class="app-panel" style="margin-bottom: 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div class="app-card-title" style="margin-bottom:0;">Google Calendar Integration</div>
+          <span id="calendar-status-badge" class="badge badge-inferred">Disconnected</span>
+        </div>
+
+        <p id="calendar-status-meta" class="metric-label" style="margin-top:12px;">
+          Connect Google Calendar to automatically synchronize upcoming events and commitments.
+        </p>
+
+        <div class="btn-row">
+          <button id="connect-calendar-btn" type="button" class="app-btn">Connect Google Calendar</button>
+          <button id="sync-now-btn" type="button" class="app-btn app-btn-secondary" style="display:none;">Sync Now</button>
+          <button id="disconnect-calendar-btn" type="button" class="app-btn app-btn-secondary" style="display:none;">Disconnect</button>
+        </div>
+      </div>
+
+      <!-- Upcoming Events Preview -->
+      <div id="calendar-events-panel" class="app-panel" style="display:none;">
+        <div class="app-card-title">Upcoming Synchronized Events</div>
+        <div id="calendar-events-list" class="feed-list">
+          <p style="color:#aaa;">No upcoming events synchronized yet.</p>
+        </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    const API_BASE = '/api';
+    const TOKEN_KEY = 'alter_access_token';
+
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function setToken(token) {
+      if (token) localStorage.setItem(TOKEN_KEY, token);
+      else localStorage.removeItem(TOKEN_KEY);
+    }
+
+    function showBanner(type, message) {
+      const el = document.getElementById('status-banner');
+      el.className = `status-banner ${type}`;
+      el.textContent = message;
+    }
+
+    function clearBanner() {
+      const el = document.getElementById('status-banner');
+      el.className = 'status-banner';
+      el.textContent = '';
+    }
+
+    async function apiFetch(path, options = {}) {
+      const token = getToken();
+      const headers = Object.assign({}, options.headers || {});
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      return fetch(`${API_BASE}${path}`, Object.assign({}, options, {
+        headers,
+        credentials: 'same-origin'
+      }));
+    }
+
+    function renderEvents(events) {
+      const panel = document.getElementById('calendar-events-panel');
+      const list = document.getElementById('calendar-events-list');
+      panel.style.display = 'block';
+      if (!events || events.length === 0) {
+        list.innerHTML = '<p style="color:#aaa;">No upcoming events found on your primary calendar.</p>';
+        return;
+      }
+      list.innerHTML = events.map(ev => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge badge-known">Event</span></div>
+          <div class="feed-content">
+            <p>${escapeHtml(ev.summary || '(No title)')}</p>
+            <div class="feed-meta">${escapeHtml(ev.start || '')}${ev.end ? ' &rarr; ' + escapeHtml(ev.end) : ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = String(text);
+      return div.innerHTML;
+    }
+
+    function updateCalendarUI(statusData) {
+      const badge = document.getElementById('calendar-status-badge');
+      const meta = document.getElementById('calendar-status-meta');
+      const connectBtn = document.getElementById('connect-calendar-btn');
+      const syncBtn = document.getElementById('sync-now-btn');
+      const disconnectBtn = document.getElementById('disconnect-calendar-btn');
+      const eventsPanel = document.getElementById('calendar-events-panel');
+
+      if (statusData && statusData.connected) {
+        badge.className = 'badge badge-known';
+        badge.textContent = 'Connected';
+        const lastSync = statusData.last_synced_at ? `Last synced: ${new Date(statusData.last_synced_at).toLocaleString()}` : 'Ready to sync';
+        meta.textContent = `Google Calendar is linked. ${lastSync}`;
+        connectBtn.style.display = 'none';
+        syncBtn.style.display = 'inline-flex';
+        disconnectBtn.style.display = 'inline-flex';
+      } else {
+        badge.className = 'badge badge-inferred';
+        badge.textContent = 'Disconnected';
+        meta.textContent = 'Connect Google Calendar to automatically synchronize upcoming events and commitments.';
+        connectBtn.style.display = 'inline-flex';
+        syncBtn.style.display = 'none';
+        disconnectBtn.style.display = 'none';
+        eventsPanel.style.display = 'none';
+      }
+    }
+
+    async function refreshSessionAndCalendar(preserveBanner = false) {
+      const token = getToken();
+      const authBadge = document.getElementById('auth-badge');
+      const signedInView = document.getElementById('auth-signed-in-view');
+      const signedOutView = document.getElementById('auth-signed-out-view');
+
+      if (!token) {
+        authBadge.className = 'badge badge-inferred';
+        authBadge.textContent = 'Signed Out';
+        signedInView.style.display = 'none';
+        signedOutView.style.display = 'block';
+        updateCalendarUI({ connected: false });
+        return;
+      }
+
+      const meRes = await apiFetch('/me');
+      if (!meRes.ok) {
+        setToken('');
+        authBadge.className = 'badge badge-inferred';
+        authBadge.textContent = 'Signed Out';
+        signedInView.style.display = 'none';
+        signedOutView.style.display = 'block';
+        updateCalendarUI({ connected: false });
+        if (!preserveBanner) {
+          showBanner('error', 'Your session expired. Please sign in again.');
+        }
+        return;
+      }
+
+      const me = await meRes.json();
+      authBadge.className = 'badge badge-known';
+      authBadge.textContent = 'Authenticated';
+      document.getElementById('user-email-display').textContent = me.email;
+      signedInView.style.display = 'block';
+      signedOutView.style.display = 'none';
+
+      const calRes = await apiFetch('/calendar/status');
+      if (!calRes.ok) {
+        const calErr = await calRes.json().catch(() => ({}));
+        if (!preserveBanner) {
+          showBanner('error', calErr.detail || 'Unable to fetch Google Calendar status.');
+        }
+        return;
+      }
+
+      const calData = await calRes.json();
+      updateCalendarUI(calData);
+      if (calData.connected) {
+        const evRes = await apiFetch('/calendar/events');
+        if (evRes.ok) {
+          const evData = await evRes.json();
+          renderEvents(evData.events || []);
+        } else {
+          const evErr = await evRes.json().catch(() => ({}));
+          if (!preserveBanner) {
+            showBanner('error', evErr.detail || 'Unable to load synchronized calendar events.');
+          }
+        }
+      }
+    }
+
+    async function handleAuth(endpoint) {
+      clearBanner();
+      const email = (document.getElementById('auth-email').value || '').trim();
+      const password = document.getElementById('auth-password').value || '';
+      if (!email || !password) {
+        showBanner('error', 'Please enter both email and password.');
+        return;
+      }
+      try {
+        const res = await apiFetch(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner('error', data.detail || 'Authentication failed.');
+          return;
+        }
+        setToken(data.access_token);
+        showBanner('success', endpoint === '/register' ? 'Account created and signed in.' : 'Signed in successfully.');
+        await refreshSessionAndCalendar();
+      } catch (err) {
+        showBanner('error', `Request failed: ${err.message}`);
+      }
+    }
+
+    document.getElementById('login-btn').addEventListener('click', () => handleAuth('/login'));
+    document.getElementById('register-btn').addEventListener('click', () => handleAuth('/register'));
+    document.getElementById('sign-out-btn').addEventListener('click', () => {
+      setToken('');
+      showBanner('success', 'Signed out.');
+      refreshSessionAndCalendar();
+    });
+
+    document.getElementById('connect-calendar-btn').addEventListener('click', async () => {
+      clearBanner();
+      if (!getToken()) {
+        showBanner('error', 'Please sign in first before connecting Google Calendar.');
+        return;
+      }
+      try {
+        const res = await apiFetch('/auth/google');
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner('error', data.detail || 'Unable to initiate Google OAuth.');
+          return;
+        }
+        window.location.href = data.auth_url;
+      } catch (err) {
+        showBanner('error', `Failed to start Google Calendar connection: ${err.message}`);
+      }
+    });
+
+    document.getElementById('sync-now-btn').addEventListener('click', async () => {
+      clearBanner();
+      const btn = document.getElementById('sync-now-btn');
+      btn.disabled = true;
+      btn.textContent = 'Syncing...';
+      try {
+        const res = await apiFetch('/calendar/sync', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner('error', data.detail || 'Calendar synchronization failed.');
+          return;
+        }
+        renderEvents(data.events || []);
+        await refreshSessionAndCalendar();
+        showBanner('success', `Synchronized ${data.count || 0} upcoming event(s).`);
+      } catch (err) {
+        showBanner('error', `Sync error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sync Now';
+      }
+    });
+
+    document.getElementById('disconnect-calendar-btn').addEventListener('click', async () => {
+      clearBanner();
+      try {
+        const res = await apiFetch('/calendar/disconnect', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner('error', data.detail || 'Failed to disconnect Google Calendar.');
+          return;
+        }
+        updateCalendarUI({ connected: false });
+        showBanner('success', 'Google Calendar disconnected and tokens deleted.');
+      } catch (err) {
+        showBanner('error', `Disconnect failed: ${err.message}`);
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const params = new URLSearchParams(window.location.search);
+      const calParam = params.get('calendar');
+      let hasBanner = false;
+      if (calParam === 'connected') {
+        const synced = params.get('synced') || '0';
+        const warning = params.get('sync_warning');
+        hasBanner = true;
+        if (warning) {
+          showBanner('error', `Google Calendar connected, but initial sync reported: ${warning}`);
+        } else {
+          showBanner('success', `Google Calendar connected and synchronized ${synced} event(s).`);
+        }
+      } else if (calParam === 'error') {
+        hasBanner = true;
+        showBanner('error', `Google Calendar connection error: ${params.get('reason') || 'Authorization denied'}`);
+      }
+      await refreshSessionAndCalendar(hasBanner);
+    });
+  </script>
 </body>
 </html>

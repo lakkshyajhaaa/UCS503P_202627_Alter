@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,7 +15,6 @@
   </div>
 
   <div class="app-layout">
-
   <aside class="sidebar">
     <div class="sidebar-logo">ALTER APP</div>
     <nav class="sidebar-nav">
@@ -24,30 +22,97 @@
         <div class="sidebar-nav-title">Engine</div>
         <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
         <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
+        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
+        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
         <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
       </div>
       <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
+        <div class="sidebar-nav-title">Memory &amp; Insights</div>
         <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
         <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
         <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
+        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
+        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link active">Patterns</a>
       </div>
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
         <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
   </aside>
 
     <main class="app-content">
-      <h1 class="app-page-title">Behavioral Patterns</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <h1 class="app-page-title">Behavioral Insights</h1>
+      <p class="app-page-sub">Behavioral consistency, verified completion metrics, and detected memory patterns.</p>
+
+      <div class="app-grid" id="pattern-cards">
+        <p style="color:#aaa;">Loading behavioral metrics...</p>
+      </div>
+
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Behavioral Patterns will be rendered here.</p>
+        <div class="app-card-title">Detected Behavioral &amp; Schedule Patterns</div>
+        <div class="feed-list" id="pattern-list">
+          <p style="color:#aaa;">Loading patterns...</p>
+        </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const cards = document.getElementById('pattern-cards');
+      const list = document.getElementById('pattern-list');
+      const token = localStorage.getItem('alter_access_token') || '';
+
+      let profile = null;
+      if (token) {
+        const pRes = await fetch('/api/profile', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (pRes.ok) profile = await pRes.json();
+      }
+
+      if (profile) {
+        const baseRate = profile.profile_summary?.baseline_reference?.baseline_completion_rate ?? 0;
+        cards.innerHTML = `
+          <div class="app-card">
+            <div class="app-card-title">Verified Outcome Rate</div>
+            <div class="metric-value">${(profile.avg_completion_rate * 100).toFixed(1)}%</div>
+            <div class="metric-label">${profile.verified_outcome_count} verified outcomes (Baseline ref: ${(baseRate * 100).toFixed(1)}%)</div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-title">Behavioral Consistency</div>
+            <div class="metric-value">${(profile.behavioral_consistency * 100).toFixed(1)}%</div>
+            <div class="metric-label">Contradictions detected: ${profile.profile_summary?.contradiction_events ?? 0}</div>
+          </div>
+        `;
+      } else {
+        cards.innerHTML = `
+          <div class="app-card" style="grid-column: 1 / -1;">
+            <div class="app-card-title">Personal Behavioral Profile</div>
+            <div class="metric-label">Sign in on Account &amp; Calendar to inspect your personal consistency &amp; outcome statistics. Showing shared baseline rules below.</div>
+          </div>
+        `;
+      }
+
+      const [behRes, semRes] = await Promise.all([
+        fetch('/api/memories/behavioral?limit=10'),
+        fetch('/api/memories/semantic?limit=10')
+      ]);
+      const items = [];
+      if (behRes.ok) (await behRes.json()).forEach(m => items.push({ type: 'BEHAVIORAL', ...m }));
+      if (semRes.ok) (await semRes.json()).forEach(m => items.push({ type: 'SEMANTIC', ...m }));
+
+      list.innerHTML = items.length ? items.map(m => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge ${m.is_inferred ? 'badge-inferred' : 'badge-known'}">${m.type}</span></div>
+          <div class="feed-content"><p>${m.content}</p></div>
+        </div>
+      `).join('') : '<p style="color:#aaa;">No patterns available.</p>';
+    });
+  </script>
 </body>
 </html>

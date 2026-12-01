@@ -1,17 +1,10 @@
-@font-face {
-  font-family: "Geist Pixel Circle";
-  src: url("fonts/GeistPixel-Circle.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
 :root {
   --bg: #000000;
   --text: #ffffff;
   --muted: #808080;
   --accent: #fd86db;
   --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-display: "BubbledotICG-FinePos", "Geist Pixel Circle", monospace;
+  --font-display: "BubbledotICG-FinePos", "Space Mono", "Consolas", monospace;
   --nav-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
@@ -37,6 +30,7 @@ a { text-decoration: none; }
   inset: 0;
   overflow: hidden;
   background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 24%, rgba(253, 134, 219, 0.14) 0%, rgba(56, 189, 248, 0.06) 36%, #050508 100%);
   z-index: 0;
 }
 

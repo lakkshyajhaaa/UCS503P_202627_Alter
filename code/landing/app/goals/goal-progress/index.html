@@ -7,47 +7,44 @@
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
       <h1 class="app-page-title">Goal Progress</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <p class="app-page-sub">Track milestone completion across your active personal goals.</p>
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Goal Progress will be rendered here.</p>
+        <div id="gp-list" class="feed-list"><p style="color:#aaa;">Loading goal progress...</p></div>
       </div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const el = document.getElementById('gp-list');
+      if (!window.AlterApp.getToken()) { el.innerHTML = '<p class="metric-label">Sign in to view your goal progress.</p>'; return; }
+      const res = await window.AlterApp.apiFetch('/goals');
+      if (!res.ok) { el.innerHTML = '<p style="color:#fca5a5;">Unable to load goals.</p>'; return; }
+      const goals = await res.json();
+      el.innerHTML = goals.length ? goals.map(g => `
+        <div style="margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;color:#fff;margin-bottom:6px;">
+            <span>${esc(g.title)} <span class="badge ${g.status === 'completed' ? 'badge-known' : 'badge-inferred'}">${esc(g.status)}</span></span>
+            <span>${esc(g.progress_pct)}%</span>
+          </div>
+          <div style="width:100%;height:8px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;">
+            <div style="width:${Math.min(100, Math.max(0, Number(g.progress_pct || 0)))}%;height:100%;background:linear-gradient(90deg,#10b981,#38bdf8);"></div>
+          </div>
+        </div>
+      `).join('') : '<p class="metric-label">No goals recorded yet.</p>';
+    });
+  </script>
 </body>
 </html>

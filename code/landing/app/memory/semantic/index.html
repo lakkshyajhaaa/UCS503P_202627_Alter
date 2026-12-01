@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Semantic — Alter App</title>
+  <title>Semantic Memory — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,126 +15,179 @@
   </div>
 
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+    <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Semantic Memory</h1>
-      <p class="app-page-sub">The structured knowledge graph of facts, preferences, and identity Alter has learned about you.</p>
-      
-      <div class="app-grid">
-        <div class="app-card">
-          <div class="app-card-title">Total Entities</div>
-          <div class="metric-value">4,192</div>
-        </div>
-        <div class="app-card">
-          <div class="app-card-title">Inferred Facts</div>
-          <div class="metric-value">845</div>
-        </div>
-        <div class="app-card">
-          <div class="app-card-title">Trust Score</div>
-          <div class="metric-value" style="color: #86fdb2;">92%</div>
-        </div>
+      <p class="app-page-sub">Real facts, commitments, and preferences retrieved from SQLite and indexed with <code>all-MiniLM-L6-v2</code>.</p>
+
+      <div class="app-grid" id="sem-summary-cards" style="margin-bottom:24px;">
+        <p style="color:#aaa;">Loading semantic statistics...</p>
+      </div>
+
+      <div class="app-panel" style="margin-bottom:24px;">
+        <div class="app-card-title">Add Private Semantic Fact</div>
+        <form id="add-sem-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <input id="sem-new-content" type="text" class="app-input" placeholder="e.g. I prefer quiet morning blocks for DBMS study" style="flex:2;min-width:220px;margin-bottom:0;" required>
+          <input id="sem-new-cat" type="text" class="app-input" placeholder="Category (Academic)" style="flex:1;min-width:140px;margin-bottom:0;">
+          <button type="submit" class="app-btn">+ Add Fact</button>
+        </form>
+        <p id="sem-action-msg" class="metric-label" style="margin-top:10px;"></p>
       </div>
 
       <div class="app-panel">
-        <div class="app-card-title" style="display: flex; justify-content: space-between; align-items: center;">
-          <span>Knowledge Graph Entries</span>
-          <button class="app-btn app-btn-secondary" style="padding: 6px 12px; font-size: 11px;">+ Add Fact</button>
+        <div class="app-card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <span>Stored Semantic Memories</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="sem-search-q" type="text" class="app-input" placeholder="Filter by semantic meaning..." style="margin-bottom:0;padding:6px 10px;font-size:12px;">
+            <button id="sem-search-btn" type="button" class="app-btn app-btn-secondary" style="padding:6px 12px;font-size:12px;">Search</button>
+          </div>
         </div>
-        
+
         <div class="data-table-wrapper">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Entity</th>
-                <th>Relationship</th>
-                <th>Target</th>
+                <th>Content</th>
+                <th>Category</th>
                 <th>Status</th>
                 <th>Confidence</th>
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td>User</td>
-                <td>prefers (timing)</td>
-                <td>Morning workouts</td>
-                <td><span class="badge badge-inferred">Inferred</span></td>
-                <td>88%</td>
-                <td>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px;">Verify</button>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px; border-color: #ff5555; color: #ff5555;">Reject</button>
-                </td>
-              </tr>
-              <tr>
-                <td>Work Setup</td>
-                <td>requires</td>
-                <td>Absolute silence</td>
-                <td><span class="badge badge-known">Known</span></td>
-                <td>100%</td>
-                <td>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px;">Edit</button>
-                </td>
-              </tr>
-              <tr>
-                <td>Dietary</td>
-                <td>avoids</td>
-                <td>Dairy</td>
-                <td><span class="badge badge-known">Known</span></td>
-                <td>100%</td>
-                <td>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px;">Edit</button>
-                </td>
-              </tr>
-              <tr>
-                <td>Social Battery</td>
-                <td>drains after</td>
-                <td>Large group events (3+ hrs)</td>
-                <td><span class="badge badge-inferred">Inferred</span></td>
-                <td>76%</td>
-                <td>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px;">Verify</button>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px; border-color: #ff5555; color: #ff5555;">Reject</button>
-                </td>
-              </tr>
-              <tr>
-                <td>Career</td>
-                <td>values</td>
-                <td>Autonomy</td>
-                <td><span class="badge badge-inferred">Inferred</span></td>
-                <td>94%</td>
-                <td>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px;">Verify</button>
-                  <button class="app-btn app-btn-secondary" style="padding: 4px 8px; font-size: 10px; border-color: #ff5555; color: #ff5555;">Reject</button>
-                </td>
-              </tr>
+            <tbody id="sem-tbody">
+              <tr><td colspan="5" style="color:#aaa;">Loading semantic memories...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    async function loadSemanticPage(queryText = '') {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const [sumRes, listRes] = await Promise.all([
+        window.AlterApp.apiFetch('/memories/summary'),
+        window.AlterApp.apiFetch(`/memories/semantic?limit=100${queryText ? '&q=' + encodeURIComponent(queryText) : ''}`)
+      ]);
+
+      if (sumRes.ok) {
+        const s = await sumRes.json();
+        document.getElementById('sem-summary-cards').innerHTML = `
+          <div class="app-card">
+            <div class="app-card-title">Semantic Records</div>
+            <div class="metric-value">${esc(s.semantic_count)}</div>
+            <div class="metric-label">${esc(s.private_count)} private to signed-in user</div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-title">Inferred Across Twin</div>
+            <div class="metric-value">${esc(s.inferred_count)}</div>
+            <div class="metric-label">Out of ${esc(s.total_memories)} accessible memories</div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-title">Non-Inferred Ratio</div>
+            <div class="metric-value" style="color:#86fdb2;">${esc(s.verified_ratio_pct)}%</div>
+            <div class="metric-label">${esc(s.embedded_records)} MiniLM vectors indexed</div>
+          </div>
+        `;
+      }
+
+      const tbody = document.getElementById('sem-tbody');
+      if (!listRes.ok) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#fca5a5;">Failed to load semantic memories.</td></tr>';
+        return;
+      }
+      const rows = await listRes.json();
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#aaa;">No semantic memories matched your filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const meta = r.metadata || {};
+        const isPrivate = meta.source === 'user_created';
+        const statusBadge = r.is_inferred
+          ? '<span class="badge badge-inferred">Inferred</span>'
+          : '<span class="badge badge-known">Verified</span>';
+        const confPct = typeof r.confidence === 'number' ? `${Math.round(r.confidence * 100)}%` : '—';
+        const actions = isPrivate
+          ? `<button class="app-btn app-btn-secondary" style="padding:4px 8px;font-size:11px;margin-right:6px;" onclick="verifySem('${esc(r.id)}')">Verify</button>
+             <button class="app-btn app-btn-secondary" style="padding:4px 8px;font-size:11px;border-color:#ff5555;color:#ff5555;" onclick="deleteSem('${esc(r.id)}')">Delete</button>`
+          : '<span class="metric-label" style="font-size:11px;">Baseline (Read-Only)</span>';
+        return `
+          <tr>
+            <td>${esc(r.content)}</td>
+            <td>${esc(meta.category || 'General')}</td>
+            <td>${statusBadge}</td>
+            <td>${esc(confPct)}${typeof r.similarity_score === 'number' ? ` (sim ${(r.similarity_score * 100).toFixed(0)}%)` : ''}</td>
+            <td>${actions}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function verifySem(id) {
+      const msg = document.getElementById('sem-action-msg');
+      const res = await window.AlterApp.apiFetch(`/memories/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_inferred: false, confidence: 1.0 })
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        msg.textContent = d.detail || 'Could not update memory.';
+        return;
+      }
+      msg.textContent = 'Memory marked verified.';
+      await loadSemanticPage(document.getElementById('sem-search-q').value.trim());
+    }
+
+    async function deleteSem(id) {
+      if (!window.confirm('Delete this private semantic memory permanently?')) return;
+      const msg = document.getElementById('sem-action-msg');
+      const res = await window.AlterApp.apiFetch(`/memories/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        msg.textContent = d.detail || 'Could not delete memory.';
+        return;
+      }
+      msg.textContent = 'Private memory deleted.';
+      await loadSemanticPage(document.getElementById('sem-search-q').value.trim());
+    }
+
+    document.getElementById('add-sem-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('sem-action-msg');
+      if (!window.AlterApp.getToken()) {
+        msg.textContent = 'Please sign in first to add private semantic facts.';
+        return;
+      }
+      const res = await window.AlterApp.apiFetch('/memories', {
+        method: 'POST',
+        body: JSON.stringify({
+          memory_type: 'semantic',
+          content: document.getElementById('sem-new-content').value.trim(),
+          category: document.getElementById('sem-new-cat').value.trim() || undefined,
+          is_inferred: false,
+          confidence: 1.0
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        msg.textContent = data.detail || 'Failed to save fact.';
+        return;
+      }
+      document.getElementById('sem-new-content').value = '';
+      msg.textContent = 'Added private semantic memory and generated MiniLM embedding.';
+      await loadSemanticPage();
+    });
+
+    document.getElementById('sem-search-btn').addEventListener('click', () => {
+      loadSemanticPage(document.getElementById('sem-search-q').value.trim());
+    });
+    document.addEventListener('DOMContentLoaded', () => loadSemanticPage());
+  </script>
 </body>
 </html>

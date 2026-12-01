@@ -6,21 +6,25 @@
   <title>Sign In — Alter</title>
   <link rel="stylesheet" href="../../styles.css">
   <style>
-    /* Minimal auth layout */
     .auth-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; position: relative; z-index: 1; }
-    .auth-box { background: rgba(10, 10, 10, 0.6); border: 1px solid rgba(255,255,255,0.03); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 48px; border-radius: 8px; width: 100%; max-width: 400px; text-align: center; }
+    .auth-box { background: rgba(10, 10, 10, 0.72); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 44px; border-radius: 10px; width: 100%; max-width: 420px; text-align: center; }
     .auth-title { font-size: 24px; margin-bottom: 8px; font-weight: 500; }
-    .auth-sub { font-size: 14px; color: var(--muted); margin-bottom: 32px; }
-    .auth-input { width: 100%; background: transparent; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 12px 16px; color: #fff; font-size: 14px; margin-bottom: 16px; outline: none; transition: border-color 0.3s; }
-    .auth-input:focus { border-color: rgba(255,255,255,0.3); }
-    .auth-btn { width: 100%; background: #fff; color: #000; border: none; padding: 14px; border-radius: 4px; font-weight: 500; cursor: pointer; transition: opacity 0.3s; margin-bottom: 24px; }
+    .auth-sub { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+    .auth-label { display: block; text-align: left; font-size: 12px; color: #a1a1aa; margin-bottom: 6px; }
+    .auth-input { width: 100%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 12px 14px; color: #fff; font-size: 14px; margin-bottom: 16px; outline: none; transition: border-color 0.2s; }
+    .auth-input:focus { border-color: rgba(255,255,255,0.45); }
+    .auth-btn { width: 100%; background: #fff; color: #000; border: none; padding: 13px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; margin-bottom: 16px; }
     .auth-btn:hover { opacity: 0.9; }
-    .back-link { font-size: 13px; color: var(--muted); transition: color 0.3s; }
+    .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .auth-alert { display: none; padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; text-align: left; }
+    .auth-alert.error { display: block; background: rgba(248,113,113,0.14); border: 1px solid rgba(248,113,113,0.4); color: #fca5a5; }
+    .auth-alert.success { display: block; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
+    .auth-links { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 16px; }
+    .back-link { font-size: 13px; color: var(--muted); transition: color 0.2s; }
     .back-link:hover { color: #fff; }
   </style>
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -31,26 +35,70 @@
   <div class="auth-page">
     <div class="auth-box">
       <h1 class="auth-title">Welcome back</h1>
-      <p class="auth-sub">Sign in to access your Twin.</p>
-      
+      <p class="auth-sub">Sign in with your Alter Twin account.</p>
+
+      <div id="signin-alert" class="auth-alert" role="alert"></div>
+
       <form id="sign-in-form">
-        <input type="email" class="auth-input" placeholder="Email address" required value="demo@alter.com">
-        <input type="password" class="auth-input" placeholder="Password" required value="password">
-        <button type="submit" class="auth-btn">Sign In</button>
+        <label class="auth-label" for="signin-email">Email</label>
+        <input id="signin-email" type="email" class="auth-input" placeholder="you@example.com" autocomplete="email" required>
+        <label class="auth-label" for="signin-password">Password</label>
+        <input id="signin-password" type="password" class="auth-input" placeholder="Enter your password" autocomplete="current-password" required>
+        <button id="signin-submit-btn" type="submit" class="auth-btn">Sign In</button>
       </form>
-      
+
+      <div class="auth-links">
+        <a href="../sign-up/index.html" class="back-link">Create an account</a>
+        <a href="../forgot-password/index.html" class="back-link">Reset info</a>
+      </div>
       <a href="../../index.html" class="back-link">&larr; Back to home</a>
     </div>
   </div>
 
   <script>
-    document.getElementById('sign-in-form').addEventListener('submit', (e) => {
+    try { localStorage.removeItem('alter_signed_in'); } catch (e) {}
+
+    function showAuthAlert(type, msg) {
+      const el = document.getElementById('signin-alert');
+      el.className = `auth-alert ${type}`;
+      el.textContent = msg;
+    }
+
+    document.getElementById('sign-in-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      // Mock setting the authenticated state
-      localStorage.setItem('alter_signed_in', 'true');
-      
-      // Redirect to onboarding/app automatically
-      window.location.href = '/onboarding/';
+      const email = (document.getElementById('signin-email').value || '').trim();
+      const password = document.getElementById('signin-password').value || '';
+      const btn = document.getElementById('signin-submit-btn');
+
+      if (!email || !password) {
+        showAuthAlert('error', 'Please enter both email and password.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAuthAlert('error', data.detail || 'Incorrect email or password.');
+          return;
+        }
+        localStorage.setItem('alter_access_token', data.access_token);
+        showAuthAlert('success', 'Signed in successfully. Redirecting...');
+        const nextUrl = new URLSearchParams(window.location.search).get('next');
+        const safeNext = (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) ? nextUrl : '/app/overview/index.html';
+        window.location.href = safeNext;
+      } catch (err) {
+        showAuthAlert('error', `Unable to reach backend: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
     });
   </script>
 </body>

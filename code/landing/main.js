@@ -207,9 +207,12 @@ document.addEventListener("DOMContentLoaded", () => {
       simulateBtn.disabled = true;
       
       try {
+        const tok = localStorage.getItem("alter_access_token") || "";
+        const reqHeaders = { "Content-Type": "application/json" };
+        if (tok) reqHeaders["Authorization"] = `Bearer ${tok}`;
         const res = await fetch("/api/simulate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: reqHeaders,
           body: JSON.stringify({ scenario: "I have two free hours tonight. Would I work on my project or meet my friends?" })
         });
         if (res.ok) {

@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,7 +15,6 @@
   </div>
 
   <div class="app-layout">
-
   <aside class="sidebar">
     <div class="sidebar-logo">ALTER APP</div>
     <nav class="sidebar-nav">
@@ -24,17 +22,22 @@
         <div class="sidebar-nav-title">Engine</div>
         <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
         <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
+        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link active">Past Predictions</a>
+        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
         <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
       </div>
       <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
+        <div class="sidebar-nav-title">Memory &amp; Insights</div>
         <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
         <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
         <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
+        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
+        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
       </div>
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
         <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
@@ -42,12 +45,98 @@
 
     <main class="app-content">
       <h1 class="app-page-title">Past Predictions</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <p class="app-page-sub">Review your previous simulations and verify actual outcomes.</p>
+
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Past Predictions will be rendered here.</p>
+        <div class="app-card-title">Prediction History</div>
+        <p id="history-status" class="metric-label" style="margin-bottom:16px;">Loading prediction history...</p>
+        <div class="data-table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th>Predicted Action</th>
+                <th>Heuristic</th>
+                <th>ML Prob</th>
+                <th>Outcome</th>
+                <th>Verify</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    function esc(t) {
+      const d = document.createElement('div');
+      d.textContent = String(t ?? '');
+      return d.innerHTML;
+    }
+
+    async function loadHistory() {
+      const statusEl = document.getElementById('history-status');
+      const tbody = document.getElementById('history-tbody');
+      const token = localStorage.getItem('alter_access_token') || '';
+      if (!token) {
+        statusEl.textContent = 'Sign in on Account & Calendar to view your isolated prediction history.';
+        tbody.innerHTML = '';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/predictions/history', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Unable to load prediction history');
+        const rows = await res.json();
+        statusEl.textContent = `${rows.length} prediction record(s) found for your account.`;
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:#aaa;">No predictions recorded yet. Run a simulation first.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td>${esc(r.scenario)}</td>
+            <td>${esc(r.predicted_action)}</td>
+            <td>${r.heuristic_confidence}%</td>
+            <td>${r.model_probability !== null ? r.model_probability + '%' : 'N/A'}</td>
+            <td>${r.outcome_verified ? `<span class="badge badge-known">${esc(r.actual_outcome)}</span>` : '<span class="badge badge-inferred">Pending</span>'}</td>
+            <td>
+              ${r.outcome_verified ? '-' : `<button class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="recordOutcome('${r.prediction_id}')">Record Outcome</button>`}
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        statusEl.textContent = e.message;
+      }
+    }
+
+    async function recordOutcome(predId) {
+      const token = localStorage.getItem('alter_access_token') || '';
+      const outcomeText = window.prompt('Enter actual outcome (e.g., Completed study block / Declined invite):');
+      if (!outcomeText) return;
+      const positive = window.confirm('Click OK if outcome was positive/completed, or Cancel if skipped/incomplete.');
+      const res = await fetch(`/api/predictions/${predId}/outcome`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          actual_outcome: outcomeText,
+          actual_label: positive ? 1 : 0
+        })
+      });
+      if (res.ok) {
+        await loadHistory();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadHistory);
+  </script>
 </body>
 </html>

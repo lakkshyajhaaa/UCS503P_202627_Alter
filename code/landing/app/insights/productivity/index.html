@@ -3,51 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Productivity — Alter App</title>
+  <title>Productivity Insights — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Productivity</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Productivity will be rendered here.</p>
+      <h1 class="app-page-title">Productivity &amp; Time Windows</h1>
+      <p class="app-page-sub">Actual activity completion rates grouped by category and time window from stored episodic records.</p>
+
+      <div class="app-grid" id="prod-cards" style="margin-bottom:24px;">
+        <p style="color:#aaa;">Loading productivity metrics...</p>
+      </div>
+
+      <div class="app-grid">
+        <div class="app-panel">
+          <div class="app-card-title">Completion Rate by Time Window</div>
+          <div id="prod-windows" class="feed-list"></div>
+        </div>
+        <div class="app-panel">
+          <div class="app-card-title">Completion Rate by Category</div>
+          <div id="prod-cats" class="feed-list"></div>
+        </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const res = await window.AlterApp.apiFetch('/insights/summary');
+      if (!res.ok) return;
+      const d = await res.json();
+      const ww = d.weekday_vs_weekend || {};
+      const wdRate = ww.weekday_total ? ((ww.weekday_completed / ww.weekday_total) * 100).toFixed(1) : '0.0';
+      const weRate = ww.weekend_total ? ((ww.weekend_completed / ww.weekend_total) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('prod-cards').innerHTML = `
+        <div class="app-card"><div class="app-card-title">Episodic Sample Size</div><div class="metric-value">${esc(d.episodic_total)}</div><div class="metric-label">Chronological schedule logs</div></div>
+        <div class="app-card"><div class="app-card-title">Weekday Completion</div><div class="metric-value">${esc(wdRate)}%</div><div class="metric-label">${esc(ww.weekday_completed)} / ${esc(ww.weekday_total)} weekday tasks</div></div>
+        <div class="app-card"><div class="app-card-title">Weekend Completion</div><div class="metric-value">${esc(weRate)}%</div><div class="metric-label">${esc(ww.weekend_completed)} / ${esc(ww.weekend_total)} weekend tasks</div></div>
+      `;
+
+      document.getElementById('prod-windows').innerHTML = (d.time_windows || []).map(w => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge badge-known">${esc(w.completion_rate_pct)}%</span></div>
+          <div class="feed-content"><p style="text-transform:capitalize;">${esc(w.time_window)}</p><div class="feed-meta">${esc(w.completed)} completed out of ${esc(w.total)} records</div></div>
+        </div>
+      `).join('');
+
+      document.getElementById('prod-cats').innerHTML = (d.categories || []).map(c => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge ${c.completion_rate_pct > 50 ? 'badge-known' : 'badge-inferred'}">${esc(c.completion_rate_pct)}%</span></div>
+          <div class="feed-content"><p>${esc(c.category)}</p><div class="feed-meta">${esc(c.completed)} completed / ${esc(c.incomplete)} incomplete (${esc(c.total)} total)</div></div>
+        </div>
+      `).join('');
+    });
+  </script>
 </body>
 </html>

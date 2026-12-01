@@ -3,51 +3,68 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Data — Alter App</title>
+  <title>Data Export &amp; Privacy — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Data</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <h1 class="app-page-title">Data Export &amp; Private Reset</h1>
+      <p class="app-page-sub">Export your isolated account records or remove private user data without altering the 671 shared baseline memories.</p>
+
+      <div class="app-panel" style="margin-bottom:24px;">
+        <div class="app-card-title">Export My Data (JSON)</div>
+        <p class="metric-label" style="margin-bottom:14px;">Downloads private memories, goals, feedback, prediction history, and profile metadata (OAuth tokens are never exported).</p>
+        <button id="export-btn" type="button" class="app-btn">Download Data Export</button>
+        <p id="export-msg" class="metric-label" style="margin-top:10px;"></p>
+      </div>
+
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Data will be rendered here.</p>
+        <div class="app-card-title" style="color:#fca5a5;">Clear Private Account Data</div>
+        <p class="metric-label" style="margin-bottom:14px;">Deletes your private memories, goals, predictions, feedback, plans, and reminders. Shared baseline records remain intact.</p>
+        <button id="clear-data-btn" type="button" class="app-btn app-btn-secondary" style="border-color:#ff5555;color:#fca5a5;">Clear Private Data</button>
+        <p id="clear-msg" class="metric-label" style="margin-top:10px;"></p>
       </div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.getElementById('export-btn').addEventListener('click', async () => {
+      const msg = document.getElementById('export-msg');
+      if (!window.AlterApp.getToken()) { msg.textContent = 'Sign in first to export your data.'; return; }
+      const res = await window.AlterApp.apiFetch('/account/export');
+      if (!res.ok) { msg.textContent = 'Export failed.'; return; }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `alter-export-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      msg.textContent = 'Export downloaded.';
+    });
+
+    document.getElementById('clear-data-btn').addEventListener('click', async () => {
+      const msg = document.getElementById('clear-msg');
+      if (!window.AlterApp.getToken()) { msg.textContent = 'Sign in first.'; return; }
+      if (!window.confirm('Are you sure you want to delete all private memories, goals, predictions, and feedback for this account?')) return;
+      const res = await window.AlterApp.apiFetch('/account/clear-private-data', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: true })
+      });
+      const data = await res.json().catch(() => ({}));
+      msg.textContent = res.ok
+        ? `Cleared private account data (${data.deleted_private_memories} private memories removed; shared baseline preserved).`
+        : (data.detail || 'Could not clear data.');
+    });
+  </script>
 </body>
 </html>

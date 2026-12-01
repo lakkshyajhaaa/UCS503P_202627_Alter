@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recommendations — Alter App</title>
+  <title>Proactive Recommendations — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,7 +15,6 @@
   </div>
 
   <div class="app-layout">
-
   <aside class="sidebar">
     <div class="sidebar-logo">ALTER APP</div>
     <nav class="sidebar-nav">
@@ -24,30 +22,169 @@
         <div class="sidebar-nav-title">Engine</div>
         <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
         <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
+        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
+        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
       </div>
       <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
+        <div class="sidebar-nav-title">Proactive Routine</div>
+        <a href="../../../app/adaptive-routine/todays-plan/index.html" class="sidebar-link">Today's Plan</a>
+        <a href="../../../app/adaptive-routine/recommendations/index.html" class="sidebar-link active">Recommendations</a>
+        <a href="../../../app/adaptive-routine/schedule/index.html" class="sidebar-link">Schedule &amp; Reminders</a>
+      </div>
+      <div class="sidebar-nav-group">
+        <div class="sidebar-nav-title">Memory &amp; Insights</div>
         <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
         <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
         <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
+        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
       </div>
       <div class="sidebar-nav-group">
         <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
+        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
         <a href="../../../index.html" class="sidebar-link">Back to Site</a>
       </div>
     </nav>
   </aside>
 
     <main class="app-content">
-      <h1 class="app-page-title">Recommendations</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Recommendations will be rendered here.</p>
+      <h1 class="app-page-title">Proactive Recommendations</h1>
+      <p class="app-page-sub">Explainable action suggestions with historical evidence, heuristic vs ML confidence, calendar confirmation, and outcome learning.</p>
+
+      <div class="app-panel" style="margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <p id="rec-status" class="metric-label" style="margin:0;">Loading proactive recommendations...</p>
+          <button id="refresh-recs-btn" class="app-btn app-btn-secondary" type="button">Refresh Suggestions</button>
+        </div>
       </div>
+
+      <div id="recs-container" class="feed-list"></div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    function esc(t) {
+      const d = document.createElement('div');
+      d.textContent = String(t ?? '');
+      return d.innerHTML;
+    }
+
+    async function loadRecommendations() {
+      const statusEl = document.getElementById('rec-status');
+      const container = document.getElementById('recs-container');
+      const token = localStorage.getItem('alter_access_token') || '';
+      if (!token) {
+        statusEl.textContent = 'Sign in on Account & Calendar to view personalized proactive recommendations.';
+        container.innerHTML = '';
+        return;
+      }
+
+      let tz = 'UTC';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+
+      const res = await fetch(`/api/proactive/recommendations?timezone=${encodeURIComponent(tz)}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = data.detail || 'Failed to load recommendations.';
+        return;
+      }
+
+      const recs = data.recommendations || [];
+      statusEl.textContent = `${recs.length} recommendation(s) for ${data.plan_date} (${data.timezone}) • Calendar connected: ${data.summary?.calendar_connected ? 'Yes' : 'No'}`;
+
+      container.innerHTML = recs.map(r => {
+        const evidenceHtml = (r.historical_evidence || []).map(ev =>
+          `<div style="font-size:12px; color:#bbb; margin-top:4px;">[${ev.is_inferred ? 'Inferred Pattern' : 'Confirmed Record'} • sim ${ev.similarity_score}] ${esc(ev.content)}</div>`
+        ).join('');
+        const mlLine = r.model_probability !== null && r.model_probability !== undefined
+          ? `ML Probability (${esc(r.model_version)}): ${r.model_probability}%`
+          : 'ML Probability: Inactive/N/A';
+
+        return `
+          <div class="app-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div class="app-card-title" style="margin:0;">${esc(r.title)} (${esc(r.category)})</div>
+              <div>
+                <span class="badge badge-inferred">${esc(r.priority)} priority</span>
+                <span class="badge badge-known">${esc(r.status)}</span>
+              </div>
+            </div>
+            <p style="margin-top:12px; font-size:15px;"><strong>Suggested Action:</strong> ${esc(r.suggested_action)}</p>
+            <p style="margin-top:8px; color:#ccc; font-size:13px;"><strong>Reason:</strong> ${esc(r.reason)}</p>
+            <p style="margin-top:8px; color:#aaa; font-size:12px;">
+              Duration: ${r.estimated_duration_min}m &bull;
+              Slot: ${r.suggested_start ? esc(r.suggested_start) : 'Flexible'} &bull;
+              Heuristic Score: ${r.heuristic_score}% &bull; ${mlLine} (${esc(r.confidence_source)})
+            </p>
+            ${evidenceHtml ? `<div style="margin-top:10px; padding:10px; background:rgba(255,255,255,0.03); border-radius:6px;">${evidenceHtml}</div>` : ''}
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
+              <button class="app-btn" style="padding:8px 16px; font-size:12px;" onclick="respondRec('${r.id}', 'accept')">Accept</button>
+              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="respondRec('${r.id}', 'reject')">Reject</button>
+              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="modifyRec('${r.id}', ${r.estimated_duration_min})">Modify</button>
+              ${r.suggested_start && !r.calendar_event_id ? `<button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="pushCalendar('${r.id}', '${esc(r.title)}', '${esc(r.suggested_start)}')">Add to Google Calendar</button>` : ''}
+              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="verifyOutcome('${r.id}', true)">Mark Completed</button>
+              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="verifyOutcome('${r.id}', false)">Mark Missed</button>
+            </div>
+            ${r.outcome_verified ? `<p class="metric-label" style="margin-top:8px; color:#6ee7b7;">Verified Outcome: ${r.actual_completed ? 'Completed' : 'Did not complete'} ${r.outcome_notes ? '(' + esc(r.outcome_notes) + ')' : ''}</p>` : ''}
+            ${r.calendar_event_id ? `<p class="metric-label" style="margin-top:6px; color:#6ee7b7;">Scheduled in Google Calendar (Event ID: ${esc(r.calendar_event_id)})</p>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function respondRec(recId, action) {
+      const token = localStorage.getItem('alter_access_token') || '';
+      const reason = action === 'reject' ? window.prompt('Optional reason for rejecting:') : null;
+      await fetch(`/api/proactive/recommendations/${recId}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ action, reason })
+      });
+      await loadRecommendations();
+    }
+
+    async function modifyRec(recId, curDur) {
+      const token = localStorage.getItem('alter_access_token') || '';
+      const newDur = window.prompt('New duration in minutes:', String(curDur));
+      if (!newDur) return;
+      const reason = window.prompt('Reason for modification (optional):');
+      await fetch(`/api/proactive/recommendations/${recId}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ action: 'modify', modified_duration_min: parseInt(newDur, 10), reason })
+      });
+      await loadRecommendations();
+    }
+
+    async function pushCalendar(recId, title, startStr) {
+      const token = localStorage.getItem('alter_access_token') || '';
+      const ok = window.confirm(`Create Google Calendar event "${title}" at ${startStr}?`);
+      if (!ok) return;
+      const res = await fetch(`/api/proactive/recommendations/${recId}/schedule-calendar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ confirmed: true })
+      });
+      const data = await res.json();
+      if (!res.ok) window.alert(data.detail || 'Could not schedule event in Google Calendar.');
+      await loadRecommendations();
+    }
+
+    async function verifyOutcome(recId, completed) {
+      const token = localStorage.getItem('alter_access_token') || '';
+      const notes = window.prompt('Optional completion notes:');
+      await fetch(`/api/proactive/recommendations/${recId}/outcome`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ completed, notes })
+      });
+      await loadRecommendations();
+    }
+
+    document.getElementById('refresh-recs-btn').addEventListener('click', loadRecommendations);
+    document.addEventListener('DOMContentLoaded', loadRecommendations);
+  </script>
 </body>
 </html>

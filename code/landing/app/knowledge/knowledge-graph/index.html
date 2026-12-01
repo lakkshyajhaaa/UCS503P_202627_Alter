@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
@@ -16,38 +15,96 @@
   </div>
 
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+    <aside class="sidebar"></aside>
 
     <main class="app-content">
-      <h1 class="app-page-title">Knowledge Graph</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
-      <div class="app-panel">
-        <p style="color:#aaa;">Content for Knowledge Graph will be rendered here.</p>
+      <h1 class="app-page-title">Data-Driven Knowledge Graph</h1>
+      <p class="app-page-sub">Category hubs, semantic rules, behavioral patterns, and personal goals derived directly from stored database records.</p>
+
+      <div class="app-panel" style="margin-bottom:24px;">
+        <div class="app-card-title">Twin Entity &amp; Category Network</div>
+        <svg id="kg-svg" viewBox="0 0 760 420" style="width:100%;max-height:420px;background:rgba(255,255,255,0.02);border-radius:8px;border:1px solid rgba(255,255,255,0.08);"></svg>
+      </div>
+
+      <div class="app-grid">
+        <div class="app-panel">
+          <div class="app-card-title">Topic Clusters</div>
+          <div id="kg-topics" class="feed-list"><p style="color:#aaa;">Loading topics...</p></div>
+        </div>
+        <div class="app-panel">
+          <div class="app-card-title">Derived Relationships (${'Source -> Target'})</div>
+          <div id="kg-edges" class="feed-list"><p style="color:#aaa;">Loading relationships...</p></div>
+        </div>
       </div>
     </main>
   </div>
+
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const res = await window.AlterApp.apiFetch('/knowledge/graph');
+      if (!res.ok) return;
+      const graph = await res.json();
+
+      document.getElementById('kg-topics').innerHTML = (graph.topics || []).map(t => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge badge-known">${esc(t.memory_count)}</span></div>
+          <div class="feed-content"><p>${esc(t.topic)}</p><div class="feed-meta">${esc(t.completed_count)} completed episodic records</div></div>
+        </div>
+      `).join('');
+
+      const nodeMap = {};
+      (graph.nodes || []).forEach(n => nodeMap[n.id] = n);
+
+      document.getElementById('kg-edges').innerHTML = (graph.edges || []).slice(0, 25).map(e => {
+        const s = nodeMap[e.source] ? nodeMap[e.source].label : e.source;
+        const t = nodeMap[e.target] ? nodeMap[e.target].label : e.target;
+        return `
+          <div class="feed-item">
+            <div class="feed-icon"><span class="badge badge-inferred">${esc(e.relation)}</span></div>
+            <div class="feed-content"><p>${esc(s)} &rarr; ${esc(t)}</p><div class="feed-meta">Weight: ${esc(e.weight)}</div></div>
+          </div>
+        `;
+      }).join('') || '<p class="metric-label">No relationships stored yet.</p>';
+
+      // Render simple deterministic radial SVG network without external graph libs
+      const svg = document.getElementById('kg-svg');
+      const cx = 380, cy = 210;
+      const cats = (graph.nodes || []).filter(n => n.kind === 'category');
+      const extras = (graph.nodes || []).filter(n => n.kind !== 'core' && n.kind !== 'category').slice(0, 14);
+      const pos = { 'twin-core': { x: cx, y: cy } };
+
+      cats.forEach((n, idx) => {
+        const a = (2 * Math.PI * idx) / Math.max(1, cats.length);
+        pos[n.id] = { x: cx + 115 * Math.cos(a), y: cy + 95 * Math.sin(a) };
+      });
+      extras.forEach((n, idx) => {
+        const a = (2 * Math.PI * idx) / Math.max(1, extras.length);
+        pos[n.id] = { x: cx + 255 * Math.cos(a), y: cy + 165 * Math.sin(a) };
+      });
+
+      let svgHtml = '';
+      (graph.edges || []).forEach(e => {
+        const p1 = pos[e.source], p2 = pos[e.target];
+        if (p1 && p2) {
+          svgHtml += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" />`;
+        }
+      });
+
+      Object.keys(pos).forEach(id => {
+        const n = nodeMap[id];
+        if (!n) return;
+        const p = pos[id];
+        const color = n.kind === 'core' ? '#ffffff' : n.kind === 'category' ? '#818cf8' : n.kind === 'goal' ? '#10b981' : '#38bdf8';
+        const r = n.kind === 'core' ? 16 : n.kind === 'category' ? 11 : 7;
+        const shortLbl = (n.label || '').length > 22 ? n.label.slice(0, 20) + '…' : n.label;
+        svgHtml += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" fill-opacity="0.88" />`;
+        svgHtml += `<text x="${p.x.toFixed(1)}" y="${(p.y + r + 12).toFixed(1)}" fill="#e4e4e7" font-size="10" text-anchor="middle">${esc(shortLbl)}</text>`;
+      });
+      svg.innerHTML = svgHtml;
+    });
+  </script>
 </body>
 </html>

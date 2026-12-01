@@ -3,51 +3,41 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Distractions — Alter App</title>
+  <title>Distraction Patterns — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
 </head>
 <body>
-  <!-- Cinematic Background -->
   <div class="bg">
     <video class="bg-video" autoplay muted loop playsinline>
       <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
     </video>
     <div class="bg-vignette"></div>
   </div>
-
   <div class="app-layout">
-
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
-
+    <aside class="sidebar"></aside>
     <main class="app-content">
-      <h1 class="app-page-title">Distractions</h1>
-      <p class="app-page-sub">Internal application routing.</p>
-      
+      <h1 class="app-page-title">Distractions &amp; Incomplete Risk Windows</h1>
+      <p class="app-page-sub">Low-completion categories and time windows derived from chronological episodic records.</p>
       <div class="app-panel">
-        <p style="color:#aaa;">Content for Distractions will be rendered here.</p>
+        <div id="dist-body" class="feed-list"><p style="color:#aaa;">Analyzing time windows...</p></div>
       </div>
     </main>
   </div>
+  <script src="/app/app-common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
+      const res = await window.AlterApp.apiFetch('/insights/summary');
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('dist-body').innerHTML = (d.time_windows || []).map(w => `
+        <div class="feed-item">
+          <div class="feed-icon"><span class="badge ${w.completion_rate_pct < 35 ? 'badge-inferred' : 'badge-known'}">${esc(w.completion_rate_pct)}%</span></div>
+          <div class="feed-content"><p style="text-transform:capitalize;">${esc(w.time_window)} window</p><div class="feed-meta">${esc(w.completed)} completed out of ${esc(w.total)} tasks</div></div>
+        </div>
+      `).join('');
+    });
+  </script>
 </body>
 </html>
