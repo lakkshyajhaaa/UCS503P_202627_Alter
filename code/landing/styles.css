@@ -104,14 +104,14 @@ a { text-decoration: none; }
   font-weight: 400;
   font-size: 13px;
   color: #fff;
-  opacity: 0.4;
+  opacity: 0.65;
   transition: opacity 0.3s ease;
 }
 .nav-pill a:hover, .nav-pill a.active {
   opacity: 1;
 }
 
-.header-actions { display: flex; align-items: center; gap: 24px; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
 .sign-in-text {
   color: var(--muted);
   font-size: 13px;
@@ -158,8 +158,8 @@ a { text-decoration: none; }
   align-items: center;
   text-align: center;
   opacity: 0;
-  transition: opacity 0.5s ease, transform 0.5s ease;
   padding: 0 20px;
+  will-change: opacity, transform;
 }
 .hero-alter {
   font-family: var(--font-display);
@@ -222,7 +222,7 @@ a { text-decoration: none; }
 .cta-secondary:hover { border-color: rgba(255,255,255,0.3); }
 .hero-support {
   font-size: 11px;
-  color: #444;
+  color: #8a8a96;
   letter-spacing: 0.1em;
   font-family: var(--font-display);
   text-transform: uppercase;
@@ -287,7 +287,7 @@ a { text-decoration: none; }
   transform: translate(-50%, -50%);
   width: 100%;
   opacity: 0;
-  transition: opacity 0.5s ease, transform 0.5s ease;
+  will-change: opacity, transform;
 }
 .t-meta {
   font-family: var(--font-display);
@@ -320,7 +320,7 @@ a { text-decoration: none; }
   width: 100%;
   max-width: 500px;
   opacity: 0;
-  transition: opacity 0.6s ease, transform 0.6s ease;
+  will-change: opacity, transform;
 }
 .c-eyebrow {
   font-family: var(--font-display);
@@ -418,7 +418,7 @@ a { text-decoration: none; }
 .term-confidence {
   font-family: var(--font-display);
   font-size: 11px;
-  color: #444;
+  color: #8a8a96;
   margin-bottom: 24px;
 }
 .term-factors {
@@ -431,7 +431,7 @@ a { text-decoration: none; }
 .term-meta {
   font-family: var(--font-display);
   font-size: 10px;
-  color: #333;
+  color: #7c7c88;
 }
 
 /* ADAPTIVE GOALS */
@@ -479,7 +479,7 @@ a { text-decoration: none; }
   margin-bottom: 8px;
   letter-spacing: 0.1em;
 }
-.f-copy { font-size: 12px; color: #444; }
+.f-copy { font-size: 12px; color: #8a8a96; }
 .footer-links {
   display: flex;
   gap: 80px;
@@ -510,9 +510,81 @@ a { text-decoration: none; }
 .hidden { display: none !important; }
 
 /* Mobile */
+.sidebar-mobile-header {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sidebar-toggle-btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
-  .desktop-nav { display: none; }
+  .desktop-nav { display: none !important; }
   .mobile-only { display: flex; }
+
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: 14px 18px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-y: visible;
+  }
+
+  .sidebar > .sidebar-logo {
+    display: none;
+  }
+
+  .sidebar-mobile-header {
+    display: flex;
+  }
+
+  .sidebar-mobile-header .sidebar-logo {
+    margin-bottom: 0;
+  }
+
+  .sidebar #alter-session-card,
+  .sidebar .sidebar-nav {
+    display: none;
+    margin-top: 14px;
+  }
+
+  .sidebar.sidebar-open #alter-session-card,
+  .sidebar.sidebar-open .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar.sidebar-open {
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .app-content {
+    padding: 24px 18px 48px;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .app-grid {
+    grid-template-columns: 1fr;
+  }
 
   .burger {
     width: 44px;
@@ -686,11 +758,16 @@ a { text-decoration: none; }
   border-radius: 8px;
   padding: 16px 20px;
   color: #fff;
+  color-scheme: dark;
   font-family: var(--font-sans);
   font-size: 15px;
   outline: none;
   transition: border-color 0.3s;
   margin-bottom: 16px;
+}
+.app-input option {
+  background-color: #111116;
+  color: #ffffff;
 }
 .app-input:focus {
   border-color: rgba(255, 255, 255, 0.3);

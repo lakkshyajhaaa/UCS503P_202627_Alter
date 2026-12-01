@@ -48,13 +48,20 @@
       btn.disabled = true;
       btn.textContent = 'Thinking...';
       try {
+        await window.AlterApp.ready;
         const res = await window.AlterApp.apiFetch('/simulate', {
           method: 'POST',
           body: JSON.stringify({ scenario: q, limit: 5 })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         const panel = document.getElementById('ask-response-panel');
         panel.style.display = 'block';
+        if (!res.ok) {
+          document.getElementById('ask-answer').textContent = data.detail || `Request failed (${res.status}).`;
+          document.getElementById('ask-meta').textContent = '';
+          document.getElementById('ask-evidence').innerHTML = '';
+          return;
+        }
         document.getElementById('ask-answer').textContent = data.prediction || 'No response available.';
         const unc = data.uncertainty || {};
         document.getElementById('ask-meta').innerHTML =
@@ -69,6 +76,12 @@
               <div class="feed-content"><p>${esc(r.content)}</p><div class="feed-meta">Cosine Similarity: ${(r.similarity * 100).toFixed(1)}%</div></div>
             </div>`).join('')
           : '<p class="metric-label">No strongly matching memories found.</p>';
+      } catch (err) {
+        const panel = document.getElementById('ask-response-panel');
+        panel.style.display = 'block';
+        document.getElementById('ask-answer').textContent = 'Unable to reach Alter Twin API.';
+        document.getElementById('ask-meta').textContent = err.message;
+        document.getElementById('ask-evidence').innerHTML = '';
       } finally {
         btn.disabled = false;
         btn.textContent = 'Ask Twin';

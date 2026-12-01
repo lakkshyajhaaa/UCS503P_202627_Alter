@@ -4,9 +4,12 @@
   try { localStorage.removeItem("alter_signed_in"); } catch (e) {}
 
   function esc(val) {
-    const div = document.createElement("div");
-    div.textContent = String(val ?? "");
-    return div.innerHTML;
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function getToken() {
@@ -109,27 +112,39 @@
         ["/app/adaptive-routine/recommendations/index.html", "Recommendations"],
         ["/app/adaptive-routine/schedule/index.html", "Schedule & Reminders"],
         ["/app/goals/active-goals/index.html", "Goals"],
+        ["/app/goals/create-goal/index.html", "Create Goal"],
         ["/app/adaptive-routine/habits/index.html", "Habits & Distractions"],
+        ["/app/adaptive-routine/distractions/index.html", "Risk Windows"],
       ],
     },
     {
       title: "Memory & Graph",
       links: [
         ["/app/memory/all-memories/index.html", "Search & All Memories"],
+        ["/app/memory/recent/index.html", "Recent Memories"],
         ["/app/memory/semantic/index.html", "Semantic"],
         ["/app/memory/episodic/index.html", "Episodic"],
         ["/app/memory/behavioral/index.html", "Behavioral"],
         ["/app/memory/add-memory/index.html", "Add Memory"],
         ["/app/knowledge/knowledge-graph/index.html", "Knowledge Graph"],
+        ["/app/knowledge/connections/index.html", "Connections"],
+        ["/app/knowledge/topics/index.html", "Topics"],
         ["/app/timeline/index.html", "Timeline"],
       ],
     },
     {
       title: "Insights & Twin",
       links: [
-        ["/app/insights/preferences/index.html", "Preferences"],
+        ["/app/my-twin/identity/index.html", "Twin Identity"],
+        ["/app/my-twin/personality/index.html", "Twin Personality"],
+        ["/app/my-twin/preferences/index.html", "Twin Preferences"],
+        ["/app/my-twin/goals/index.html", "Twin Goals"],
+        ["/app/my-twin/interests/index.html", "Twin Interests"],
+        ["/app/insights/preferences/index.html", "Learned Preferences"],
         ["/app/insights/behavioral-patterns/index.html", "Behavioral Patterns"],
-        ["/app/insights/productivity/index.html", "Productivity & Trends"],
+        ["/app/insights/productivity/index.html", "Productivity"],
+        ["/app/insights/trends/index.html", "Behavioral Trends"],
+        ["/app/insights/changes-over-time/index.html", "Changes Over Time"],
       ],
     },
     {
@@ -137,6 +152,10 @@
       links: [
         ["/app/settings/account/index.html", "Account & Calendar"],
         ["/app/settings/profile/index.html", "Settings & Privacy"],
+        ["/app/settings/memory-controls/index.html", "Memory Controls"],
+        ["/app/settings/privacy/index.html", "Privacy & Isolation"],
+        ["/app/settings/ai-preferences/index.html", "AI & Model Scope"],
+        ["/app/settings/data/index.html", "Data Export & Reset"],
         ["/index.html", "Back to Site"],
       ],
     },
@@ -159,12 +178,34 @@
     }).join("");
 
     aside.innerHTML = `
+      <div class="sidebar-mobile-header">
+        <div class="sidebar-logo">ALTER APP</div>
+        <button id="alter-sidebar-toggle" type="button" class="sidebar-toggle-btn" aria-expanded="false">Menu</button>
+      </div>
       <div class="sidebar-logo">ALTER APP</div>
       <div id="alter-session-card" style="padding:10px 12px;margin-bottom:14px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:12px;">
         <div style="color:#a1a1aa;">Checking session...</div>
       </div>
       <nav class="sidebar-nav">${groupsHtml}</nav>
     `;
+
+    const toggleBtn = document.getElementById("alter-sidebar-toggle");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        const isOpen = aside.classList.toggle("sidebar-open");
+        toggleBtn.setAttribute("aria-expanded", String(isOpen));
+        toggleBtn.textContent = isOpen ? "Close" : "Menu";
+      });
+    }
+    aside.querySelectorAll(".sidebar-link").forEach((lnk) => {
+      lnk.addEventListener("click", () => {
+        aside.classList.remove("sidebar-open");
+        if (toggleBtn) {
+          toggleBtn.setAttribute("aria-expanded", "false");
+          toggleBtn.textContent = "Menu";
+        }
+      });
+    });
   }
 
   function refreshSidebarSession(me) {
@@ -192,13 +233,12 @@
     }
   }
 
-  async function initSession() {
-    buildSidebar();
+  async function refreshSession() {
     const token = getToken();
     if (!token) {
       refreshSidebarSession(null);
       window.alterCurrentUser = null;
-      return;
+      return null;
     }
     try {
       const res = await fetch("/api/me", {
@@ -208,14 +248,21 @@
         setToken("");
         window.alterCurrentUser = null;
         refreshSidebarSession(null);
-        return;
+        return null;
       }
       const me = await res.json();
       window.alterCurrentUser = me;
       refreshSidebarSession(me);
+      return me;
     } catch (e) {
       refreshSidebarSession(null);
+      return null;
     }
+  }
+
+  async function initSession() {
+    buildSidebar();
+    return refreshSession();
   }
 
   window.AlterApp = {
@@ -224,6 +271,7 @@
     setToken,
     apiFetch,
     logout,
+    refreshSession,
     showBanner: showGlobalBanner,
     ready: initSession(),
   };

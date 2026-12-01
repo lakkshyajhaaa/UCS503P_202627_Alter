@@ -15,36 +15,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Proactive Routine</div>
-        <a href="../../../app/adaptive-routine/todays-plan/index.html" class="sidebar-link">Today's Plan</a>
-        <a href="../../../app/adaptive-routine/recommendations/index.html" class="sidebar-link">Recommendations</a>
-        <a href="../../../app/adaptive-routine/schedule/index.html" class="sidebar-link active">Schedule &amp; Reminders</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Schedule Intelligence &amp; Reminders</h1>
@@ -87,14 +58,9 @@
 
   <script src="/app/app-common.js"></script>
   <script>
-    function esc(t) {
-      const d = document.createElement('div');
-      d.textContent = String(t ?? '');
-      return d.innerHTML;
-    }
-
     async function loadScheduleAndReminders() {
-      const token = localStorage.getItem('alter_access_token') || '';
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const syncEl = document.getElementById('cal-sync-status');
       const upEl = document.getElementById('upcoming-list');
       const confEl = document.getElementById('conflict-list');
@@ -102,7 +68,7 @@
       const badgeEl = document.getElementById('scheduler-badge');
       const noticeEl = document.getElementById('scheduler-notice');
 
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         syncEl.textContent = 'Sign in on Account & Calendar to inspect your calendar schedule and reminders.';
         upEl.innerHTML = '';
         confEl.innerHTML = '';
@@ -113,80 +79,97 @@
       let tz = 'UTC';
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
 
-      const [intelRes, remRes] = await Promise.all([
-        fetch(`/api/calendar/intelligence?timezone=${encodeURIComponent(tz)}`, { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch(`/api/reminders?timezone=${encodeURIComponent(tz)}`, { headers: { 'Authorization': `Bearer ${token}` } })
-      ]);
+      try {
+        const [intelRes, remRes] = await Promise.all([
+          window.AlterApp.apiFetch(`/calendar/intelligence?timezone=${encodeURIComponent(tz)}`),
+          window.AlterApp.apiFetch(`/reminders?timezone=${encodeURIComponent(tz)}`)
+        ]);
 
-      if (intelRes.ok) {
-        const intel = await intelRes.json();
-        syncEl.textContent = intel.calendar_connected
-          ? `Connected • Last synced: ${intel.last_synced_at || 'Not yet synced'} • Free today: ${intel.total_free_minutes}m`
-          : 'Google Calendar disconnected (operating in local mode).';
+        if (intelRes.ok) {
+          const intel = await intelRes.json();
+          syncEl.textContent = intel.calendar_connected
+            ? `Connected • Last synced: ${intel.last_synced_at || 'Not yet synced'} • Free today: ${intel.total_free_minutes}m`
+            : 'Google Calendar disconnected (operating in local mode).';
 
-        const events = intel.upcoming_events || [];
-        upEl.innerHTML = events.length ? events.map(ev => `
-          <div class="feed-item">
-            <div class="feed-icon"><span class="badge badge-known">${ev.duration_min}m</span></div>
-            <div class="feed-content">
-              <p>${esc(ev.summary)}</p>
-              <div class="feed-meta">${esc(ev.start)} &rarr; ${esc(ev.end)}</div>
+          const events = intel.upcoming_events || [];
+          upEl.innerHTML = events.length ? events.map(ev => `
+            <div class="feed-item">
+              <div class="feed-icon"><span class="badge badge-known">${esc(ev.duration_min)}m</span></div>
+              <div class="feed-content">
+                <p>${esc(ev.summary)}</p>
+                <div class="feed-meta">${esc(ev.start)} &rarr; ${esc(ev.end)}</div>
+              </div>
             </div>
-          </div>
-        `).join('') : '<p style="color:#aaa;">No upcoming calendar activities found for today.</p>';
+          `).join('') : '<p style="color:#aaa;">No upcoming calendar activities found for today.</p>';
 
-        const conflicts = intel.conflicts || [];
-        const resched = intel.reschedule_suggestions || [];
-        confEl.innerHTML = conflicts.length ? conflicts.map((c, idx) => `
-          <div class="feed-item">
-            <div class="feed-icon"><span class="badge badge-inferred">${c.overlap_minutes}m Overlap</span></div>
-            <div class="feed-content">
-              <p>${esc(c.event_a)} &harr; ${esc(c.event_b)}</p>
-              <div class="feed-meta">${resched[idx] ? 'Reschedule suggestion: ' + esc(resched[idx].suggested_start) : 'No automatic free slot found'}</div>
+          const conflicts = intel.conflicts || [];
+          const resched = intel.reschedule_suggestions || [];
+          confEl.innerHTML = conflicts.length ? conflicts.map((c, idx) => `
+            <div class="feed-item">
+              <div class="feed-icon"><span class="badge badge-inferred">${esc(c.overlap_minutes)}m Overlap</span></div>
+              <div class="feed-content">
+                <p>${esc(c.event_a)} &harr; ${esc(c.event_b)}</p>
+                <div class="feed-meta">${resched[idx] ? 'Reschedule suggestion: ' + esc(resched[idx].suggested_start) : 'No automatic free slot found'}</div>
+              </div>
             </div>
-          </div>
-        `).join('') : '<p style="color:#aaa;">No schedule conflicts detected.</p>';
-      }
+          `).join('') : '<p style="color:#aaa;">No schedule conflicts detected.</p>';
+        } else {
+          syncEl.textContent = 'Unable to load calendar intelligence.';
+          upEl.innerHTML = '<p style="color:#fca5a5;">Calendar status unavailable.</p>';
+          confEl.innerHTML = '';
+        }
 
-      if (remRes.ok) {
-        const rData = await remRes.json();
-        const sched = rData.scheduler || {};
-        badgeEl.className = `badge ${sched.scheduler_running ? 'badge-known' : 'badge-inferred'}`;
-        badgeEl.textContent = sched.scheduler_running ? 'Local Scheduler Active' : 'Local Scheduler Inactive';
-        noticeEl.textContent = sched.notice || '';
+        if (remRes.ok) {
+          const rData = await remRes.json();
+          const sched = rData.scheduler || {};
+          badgeEl.className = `badge ${sched.scheduler_running ? 'badge-known' : 'badge-inferred'}`;
+          badgeEl.textContent = sched.scheduler_running ? 'Local Scheduler Active' : 'Local Scheduler Inactive';
+          noticeEl.textContent = sched.notice || '';
 
-        const rems = rData.reminders || [];
-        remEl.innerHTML = rems.length ? rems.map(r => `
-          <div class="feed-item">
-            <div class="feed-icon"><span class="badge ${r.priority === 'high' ? 'badge-inferred' : 'badge-known'}">${esc(r.reminder_type)}</span></div>
-            <div class="feed-content" style="flex:1;">
-              <p><strong>${esc(r.title)}</strong> <span class="badge badge-known">${esc(r.status)}</span></p>
-              <div class="feed-meta">${esc(r.message)} &bull; Due: ${esc(r.due_at)}</div>
-              ${r.status === 'pending' ? `
-                <div style="display:flex; gap:8px; margin-top:8px;">
-                  <button class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="ackRem('${r.id}', 'acknowledge')">Acknowledge</button>
-                  <button class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="ackRem('${r.id}', 'dismiss')">Dismiss</button>
-                </div>
-              ` : ''}
+          const rems = rData.reminders || [];
+          remEl.innerHTML = rems.length ? rems.map(r => `
+            <div class="feed-item">
+              <div class="feed-icon"><span class="badge ${r.priority === 'high' ? 'badge-inferred' : 'badge-known'}">${esc(r.reminder_type)}</span></div>
+              <div class="feed-content" style="flex:1;">
+                <p><strong>${esc(r.title)}</strong> <span class="badge badge-known">${esc(r.status)}</span></p>
+                <div class="feed-meta">${esc(r.message)} &bull; Due: ${esc(r.due_at)}</div>
+                ${r.status === 'pending' ? `
+                  <div style="display:flex; gap:8px; margin-top:8px;">
+                    <button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" data-rem-id="${esc(r.id)}" data-rem-action="acknowledge">Acknowledge</button>
+                    <button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" data-rem-id="${esc(r.id)}" data-rem-action="dismiss">Dismiss</button>
+                  </div>
+                ` : ''}
+              </div>
             </div>
-          </div>
-        `).join('') : '<p style="color:#aaa;">No reminders generated yet.</p>';
+          `).join('') : '<p style="color:#aaa;">No reminders generated yet.</p>';
+        } else {
+          remEl.innerHTML = '<p style="color:#fca5a5;">Unable to load reminders.</p>';
+        }
+      } catch (err) {
+        syncEl.textContent = `Error loading schedule: ${err.message}`;
+        upEl.innerHTML = '';
+        confEl.innerHTML = '';
+        remEl.innerHTML = '';
       }
     }
 
     async function ackRem(remId, action) {
-      const token = localStorage.getItem('alter_access_token') || '';
-      await fetch(`/api/reminders/${remId}/${action}`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
+      await window.AlterApp.apiFetch(`/reminders/${encodeURIComponent(remId)}/${action}`, {
+        method: 'POST'
       });
       await loadScheduleAndReminders();
     }
 
+    document.getElementById('reminders-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rem-action]');
+      if (!btn) return;
+      ackRem(btn.dataset.remId, btn.dataset.remAction);
+    });
+
     document.getElementById('sched-sync-btn').addEventListener('click', async () => {
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) return;
-      await fetch('/api/calendar/sync', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+      await window.AlterApp.ready;
+      if (!window.AlterApp.getToken()) return;
+      await window.AlterApp.apiFetch('/calendar/sync', { method: 'POST' });
       await loadScheduleAndReminders();
     });
 

@@ -63,6 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // Calculate progress between 0 and 1 while the container is scrolling past the window
       // The sticky content sticks for (containerHeight - windowHeight) pixels
       const scrollDistance = containerHeight - windowHeight;
+      if (scrollDistance <= 0) return;
       let progress = -containerTop / scrollDistance;
       progress = Math.max(0, Math.min(1, progress));
 
@@ -70,41 +71,36 @@ document.addEventListener("DOMContentLoaded", () => {
       if (container.classList.contains('hero-container')) {
         const stages = container.querySelectorAll('.h-stage');
         const numStages = stages.length;
-        
+
         stages.forEach((stage, index) => {
           const start = index * (1 / numStages);
           const end = (index + 1) * (1 / numStages);
-          
+          const isLast = index === numStages - 1;
+
           let opacity = 0;
           let scale = 1.05;
 
-          if (progress >= start && progress <= end) {
+          if (progress >= start && (isLast ? progress <= end : progress < end)) {
             const localProgress = (progress - start) / (end - start);
-            
-            // First stage visible immediately
+
             if (index === 0 && localProgress < 0.25) {
-                opacity = 1;
-                scale = 1;
-            } else if (localProgress < 0.25) {
-                opacity = localProgress / 0.25;
-                scale = 1.05 - (0.05 * opacity);
-            } else if (localProgress >= 0.25 && localProgress <= 0.75) {
-                opacity = 1;
-                scale = 1;
-            } else {
-                opacity = 1 - ((localProgress - 0.75) / 0.25);
-                scale = 1 - (0.05 * (1 - opacity));
-            }
-            
-            if (index === numStages - 1 && progress > end - 0.05) {
               opacity = 1;
               scale = 1;
+            } else if (localProgress < 0.25) {
+              opacity = localProgress / 0.25;
+              scale = 1.05 - (0.05 * opacity);
+            } else if (isLast || localProgress <= 0.75) {
+              opacity = 1;
+              scale = 1;
+            } else {
+              opacity = 1 - ((localProgress - 0.75) / 0.25);
+              scale = 1 - (0.05 * (1 - opacity));
             }
           }
-          
+
           stage.style.opacity = opacity;
           stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
-          
+
           // Disable pointer events for hidden stages to prevent unclickable buttons
           stage.style.pointerEvents = opacity > 0.5 ? 'auto' : 'none';
         });
@@ -114,78 +110,62 @@ document.addEventListener("DOMContentLoaded", () => {
       if (container.classList.contains('timeline-container')) {
         const stages = container.querySelectorAll('.t-stage');
         const numStages = stages.length;
-        
+
         stages.forEach((stage, index) => {
-          // Calculate when each stage should peak
           const start = index * (1 / numStages);
           const end = (index + 1) * (1 / numStages);
-          
-          let opacity = 0;
-          let yOffset = 20; // Starts slightly low
+          const isLast = index === numStages - 1;
 
-          if (progress >= start && progress <= end) {
-            // Map the local progress (0 to 1 for this stage's chunk)
+          let opacity = 0;
+          let yOffset = 20;
+
+          if (progress >= start && (isLast ? progress <= end : progress < end)) {
             const localProgress = (progress - start) / (end - start);
-            
-            // Fade in (0 -> 0.3)
+
             if (localProgress < 0.3) {
               opacity = localProgress / 0.3;
               yOffset = 20 * (1 - opacity);
-            } 
-            // Hold (0.3 -> 0.7)
-            else if (localProgress >= 0.3 && localProgress <= 0.7) {
+            } else if (isLast || localProgress <= 0.7) {
               opacity = 1;
               yOffset = 0;
-            } 
-            // Fade out (0.7 -> 1.0)
-            else {
+            } else {
               opacity = 1 - ((localProgress - 0.7) / 0.3);
               yOffset = -20 * (1 - opacity);
             }
-            
-            // Keep the final stage visible if we scroll past
-            if (index === numStages - 1 && progress > end - 0.05) {
-              opacity = 1;
-              yOffset = 0;
-            }
           }
-          
+
           stage.style.opacity = opacity;
           stage.style.transform = `translate(-50%, calc(-50% + ${yOffset}px))`;
         });
       }
-      
+
       // Handle Concepts Sequence
       if (container.classList.contains('concepts-container')) {
         const stages = container.querySelectorAll('.c-stage');
         const numStages = stages.length;
-        
+
         stages.forEach((stage, index) => {
           const start = index * (1 / numStages);
           const end = (index + 1) * (1 / numStages);
-          
+          const isLast = index === numStages - 1;
+
           let opacity = 0;
           let yOffset = 20;
 
-          if (progress >= start && progress <= end) {
+          if (progress >= start && (isLast ? progress <= end : progress < end)) {
             const localProgress = (progress - start) / (end - start);
             if (localProgress < 0.25) {
               opacity = localProgress / 0.25;
               yOffset = 20 * (1 - opacity);
-            } else if (localProgress >= 0.25 && localProgress <= 0.75) {
+            } else if (isLast || localProgress <= 0.75) {
               opacity = 1;
               yOffset = 0;
             } else {
               opacity = 1 - ((localProgress - 0.75) / 0.25);
               yOffset = -20 * (1 - opacity);
             }
-            
-            if (index === numStages - 1 && progress > end - 0.05) {
-              opacity = 1;
-              yOffset = 0;
-            }
           }
-          
+
           stage.style.opacity = opacity;
           stage.style.transform = `translate(-50%, calc(-50% + ${yOffset}px))`;
         });
@@ -219,8 +199,18 @@ document.addEventListener("DOMContentLoaded", () => {
           const data = await res.json();
           const choiceEl = simulationResult.querySelector(".term-choice");
           const confEl = simulationResult.querySelector(".term-confidence");
+          const factorsEl = simulationResult.querySelector(".term-factors");
           if (choiceEl && data.prediction) choiceEl.textContent = data.prediction;
-          if (confEl && data.confidence) confEl.textContent = `${data.confidence}% CONFIDENCE`;
+          if (confEl && data.confidence !== undefined && data.confidence !== null) {
+            confEl.textContent = `${data.confidence}% CONFIDENCE`;
+          }
+          if (factorsEl && Array.isArray(data.contextual_factors) && data.contextual_factors.length > 0) {
+            factorsEl.textContent = "";
+            data.contextual_factors.slice(0, 3).forEach((factor, idx) => {
+              if (idx > 0) factorsEl.appendChild(document.createElement("br"));
+              factorsEl.appendChild(document.createTextNode(`> ${factor}`));
+            });
+          }
         }
       } catch (e) {
         // Graceful fallback to default markup

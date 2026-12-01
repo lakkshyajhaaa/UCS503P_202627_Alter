@@ -32,7 +32,7 @@
           <div id="kg-topics" class="feed-list"><p style="color:#aaa;">Loading topics...</p></div>
         </div>
         <div class="app-panel">
-          <div class="app-card-title">Derived Relationships (${'Source -> Target'})</div>
+          <div class="app-card-title">Derived Relationships (Source &rarr; Target)</div>
           <div id="kg-edges" class="feed-list"><p style="color:#aaa;">Loading relationships...</p></div>
         </div>
       </div>
@@ -44,66 +44,73 @@
     document.addEventListener('DOMContentLoaded', async () => {
       await window.AlterApp.ready;
       const esc = window.AlterApp.esc;
-      const res = await window.AlterApp.apiFetch('/knowledge/graph');
-      if (!res.ok) return;
-      const graph = await res.json();
+      const topicsEl = document.getElementById('kg-topics');
+      const edgesEl = document.getElementById('kg-edges');
+      try {
+        const res = await window.AlterApp.apiFetch('/knowledge/graph');
+        if (!res.ok) throw new Error('Unable to load knowledge graph.');
+        const graph = await res.json();
 
-      document.getElementById('kg-topics').innerHTML = (graph.topics || []).map(t => `
-        <div class="feed-item">
-          <div class="feed-icon"><span class="badge badge-known">${esc(t.memory_count)}</span></div>
-          <div class="feed-content"><p>${esc(t.topic)}</p><div class="feed-meta">${esc(t.completed_count)} completed episodic records</div></div>
-        </div>
-      `).join('');
-
-      const nodeMap = {};
-      (graph.nodes || []).forEach(n => nodeMap[n.id] = n);
-
-      document.getElementById('kg-edges').innerHTML = (graph.edges || []).slice(0, 25).map(e => {
-        const s = nodeMap[e.source] ? nodeMap[e.source].label : e.source;
-        const t = nodeMap[e.target] ? nodeMap[e.target].label : e.target;
-        return `
+        topicsEl.innerHTML = (graph.topics || []).map(t => `
           <div class="feed-item">
-            <div class="feed-icon"><span class="badge badge-inferred">${esc(e.relation)}</span></div>
-            <div class="feed-content"><p>${esc(s)} &rarr; ${esc(t)}</p><div class="feed-meta">Weight: ${esc(e.weight)}</div></div>
+            <div class="feed-icon"><span class="badge badge-known">${esc(t.memory_count)}</span></div>
+            <div class="feed-content"><p>${esc(t.topic)}</p><div class="feed-meta">${esc(t.completed_count)} completed episodic records</div></div>
           </div>
-        `;
-      }).join('') || '<p class="metric-label">No relationships stored yet.</p>';
+        `).join('') || '<p class="metric-label">No topics stored yet.</p>';
 
-      // Render simple deterministic radial SVG network without external graph libs
-      const svg = document.getElementById('kg-svg');
-      const cx = 380, cy = 210;
-      const cats = (graph.nodes || []).filter(n => n.kind === 'category');
-      const extras = (graph.nodes || []).filter(n => n.kind !== 'core' && n.kind !== 'category').slice(0, 14);
-      const pos = { 'twin-core': { x: cx, y: cy } };
+        const nodeMap = {};
+        (graph.nodes || []).forEach(n => nodeMap[n.id] = n);
 
-      cats.forEach((n, idx) => {
-        const a = (2 * Math.PI * idx) / Math.max(1, cats.length);
-        pos[n.id] = { x: cx + 115 * Math.cos(a), y: cy + 95 * Math.sin(a) };
-      });
-      extras.forEach((n, idx) => {
-        const a = (2 * Math.PI * idx) / Math.max(1, extras.length);
-        pos[n.id] = { x: cx + 255 * Math.cos(a), y: cy + 165 * Math.sin(a) };
-      });
+        edgesEl.innerHTML = (graph.edges || []).slice(0, 25).map(e => {
+          const s = nodeMap[e.source] ? nodeMap[e.source].label : e.source;
+          const t = nodeMap[e.target] ? nodeMap[e.target].label : e.target;
+          return `
+            <div class="feed-item">
+              <div class="feed-icon"><span class="badge badge-inferred">${esc(e.relation)}</span></div>
+              <div class="feed-content"><p>${esc(s)} &rarr; ${esc(t)}</p><div class="feed-meta">Weight: ${esc(e.weight)}</div></div>
+            </div>
+          `;
+        }).join('') || '<p class="metric-label">No relationships stored yet.</p>';
 
-      let svgHtml = '';
-      (graph.edges || []).forEach(e => {
-        const p1 = pos[e.source], p2 = pos[e.target];
-        if (p1 && p2) {
-          svgHtml += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" />`;
-        }
-      });
+        // Render simple deterministic radial SVG network without external graph libs
+        const svg = document.getElementById('kg-svg');
+        const cx = 380, cy = 210;
+        const cats = (graph.nodes || []).filter(n => n.kind === 'category');
+        const extras = (graph.nodes || []).filter(n => n.kind !== 'core' && n.kind !== 'category').slice(0, 14);
+        const pos = { 'twin-core': { x: cx, y: cy } };
 
-      Object.keys(pos).forEach(id => {
-        const n = nodeMap[id];
-        if (!n) return;
-        const p = pos[id];
-        const color = n.kind === 'core' ? '#ffffff' : n.kind === 'category' ? '#818cf8' : n.kind === 'goal' ? '#10b981' : '#38bdf8';
-        const r = n.kind === 'core' ? 16 : n.kind === 'category' ? 11 : 7;
-        const shortLbl = (n.label || '').length > 22 ? n.label.slice(0, 20) + '…' : n.label;
-        svgHtml += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" fill-opacity="0.88" />`;
-        svgHtml += `<text x="${p.x.toFixed(1)}" y="${(p.y + r + 12).toFixed(1)}" fill="#e4e4e7" font-size="10" text-anchor="middle">${esc(shortLbl)}</text>`;
-      });
-      svg.innerHTML = svgHtml;
+        cats.forEach((n, idx) => {
+          const a = (2 * Math.PI * idx) / Math.max(1, cats.length);
+          pos[n.id] = { x: cx + 115 * Math.cos(a), y: cy + 95 * Math.sin(a) };
+        });
+        extras.forEach((n, idx) => {
+          const a = (2 * Math.PI * idx) / Math.max(1, extras.length);
+          pos[n.id] = { x: cx + 255 * Math.cos(a), y: cy + 165 * Math.sin(a) };
+        });
+
+        let svgHtml = '';
+        (graph.edges || []).forEach(e => {
+          const p1 = pos[e.source], p2 = pos[e.target];
+          if (p1 && p2) {
+            svgHtml += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" />`;
+          }
+        });
+
+        Object.keys(pos).forEach(id => {
+          const n = nodeMap[id];
+          if (!n) return;
+          const p = pos[id];
+          const color = n.kind === 'core' ? '#ffffff' : n.kind === 'category' ? '#818cf8' : n.kind === 'goal' ? '#10b981' : '#38bdf8';
+          const r = n.kind === 'core' ? 16 : n.kind === 'category' ? 11 : 7;
+          const shortLbl = (n.label || '').length > 22 ? n.label.slice(0, 20) + '…' : n.label;
+          svgHtml += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" fill-opacity="0.88" />`;
+          svgHtml += `<text x="${p.x.toFixed(1)}" y="${(p.y + r + 12).toFixed(1)}" fill="#e4e4e7" font-size="10" text-anchor="middle">${esc(shortLbl)}</text>`;
+        });
+        svg.innerHTML = svgHtml;
+      } catch (err) {
+        topicsEl.innerHTML = `<p style="color:#fca5a5;">${esc(err.message)}</p>`;
+        edgesEl.innerHTML = '';
+      }
     });
   </script>
 </body>

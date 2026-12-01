@@ -15,36 +15,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Proactive Routine</div>
-        <a href="../../../app/adaptive-routine/todays-plan/index.html" class="sidebar-link">Today's Plan</a>
-        <a href="../../../app/adaptive-routine/recommendations/index.html" class="sidebar-link active">Recommendations</a>
-        <a href="../../../app/adaptive-routine/schedule/index.html" class="sidebar-link">Schedule &amp; Reminders</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Proactive Recommendations</h1>
@@ -63,17 +34,14 @@
 
   <script src="/app/app-common.js"></script>
   <script>
-    function esc(t) {
-      const d = document.createElement('div');
-      d.textContent = String(t ?? '');
-      return d.innerHTML;
-    }
+    const recMap = {};
 
     async function loadRecommendations() {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const statusEl = document.getElementById('rec-status');
       const container = document.getElementById('recs-container');
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         statusEl.textContent = 'Sign in on Account & Calendar to view personalized proactive recommendations.';
         container.innerHTML = '';
         return;
@@ -82,106 +50,135 @@
       let tz = 'UTC';
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
 
-      const res = await fetch(`/api/proactive/recommendations?timezone=${encodeURIComponent(tz)}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        statusEl.textContent = data.detail || 'Failed to load recommendations.';
-        return;
-      }
+      try {
+        const res = await window.AlterApp.apiFetch(`/proactive/recommendations?timezone=${encodeURIComponent(tz)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          statusEl.textContent = data.detail || 'Failed to load recommendations.';
+          container.innerHTML = '';
+          return;
+        }
 
-      const recs = data.recommendations || [];
-      statusEl.textContent = `${recs.length} recommendation(s) for ${data.plan_date} (${data.timezone}) • Calendar connected: ${data.summary?.calendar_connected ? 'Yes' : 'No'}`;
+        const recs = data.recommendations || [];
+        Object.keys(recMap).forEach(k => delete recMap[k]);
+        recs.forEach(r => { recMap[r.id] = r; });
 
-      container.innerHTML = recs.map(r => {
-        const evidenceHtml = (r.historical_evidence || []).map(ev =>
-          `<div style="font-size:12px; color:#bbb; margin-top:4px;">[${ev.is_inferred ? 'Inferred Pattern' : 'Confirmed Record'} • sim ${ev.similarity_score}] ${esc(ev.content)}</div>`
-        ).join('');
-        const mlLine = r.model_probability !== null && r.model_probability !== undefined
-          ? `ML Probability (${esc(r.model_version)}): ${r.model_probability}%`
-          : 'ML Probability: Inactive/N/A';
+        statusEl.textContent = `${recs.length} recommendation(s) for ${data.plan_date} (${data.timezone}) • Calendar connected: ${data.summary?.calendar_connected ? 'Yes' : 'No'}`;
 
-        return `
-          <div class="app-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div class="app-card-title" style="margin:0;">${esc(r.title)} (${esc(r.category)})</div>
-              <div>
-                <span class="badge badge-inferred">${esc(r.priority)} priority</span>
-                <span class="badge badge-known">${esc(r.status)}</span>
+        container.innerHTML = recs.map(r => {
+          const evidenceHtml = (r.historical_evidence || []).map(ev =>
+            `<div style="font-size:12px; color:#bbb; margin-top:4px;">[${ev.is_inferred ? 'Inferred Pattern' : 'Confirmed Record'} &bull; sim ${esc(ev.similarity_score)}] ${esc(ev.content)}</div>`
+          ).join('');
+          const mlLine = r.model_probability !== null && r.model_probability !== undefined
+            ? `ML Probability (${esc(r.model_version)}): ${esc(r.model_probability)}%`
+            : 'ML Probability: Inactive/N/A';
+
+          return `
+            <div class="app-panel">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div class="app-card-title" style="margin:0;">${esc(r.title)} (${esc(r.category)})</div>
+                <div>
+                  <span class="badge badge-inferred">${esc(r.priority)} priority</span>
+                  <span class="badge badge-known">${esc(r.status)}</span>
+                </div>
               </div>
+              <p style="margin-top:12px; font-size:15px;"><strong>Suggested Action:</strong> ${esc(r.suggested_action)}</p>
+              <p style="margin-top:8px; color:#ccc; font-size:13px;"><strong>Reason:</strong> ${esc(r.reason)}</p>
+              <p style="margin-top:8px; color:#aaa; font-size:12px;">
+                Duration: ${esc(r.estimated_duration_min)}m &bull;
+                Slot: ${r.suggested_start ? esc(r.suggested_start) : 'Flexible'} &bull;
+                Heuristic Score: ${esc(r.heuristic_score)}% &bull; ${mlLine} (${esc(r.confidence_source)})
+              </p>
+              ${evidenceHtml ? `<div style="margin-top:10px; padding:10px; background:rgba(255,255,255,0.03); border-radius:6px;">${evidenceHtml}</div>` : ''}
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
+                <button type="button" class="app-btn" style="padding:8px 16px; font-size:12px;" data-rec-action="accept" data-rec-id="${esc(r.id)}">Accept</button>
+                <button type="button" class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" data-rec-action="reject" data-rec-id="${esc(r.id)}">Reject</button>
+                <button type="button" class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" data-rec-action="modify" data-rec-id="${esc(r.id)}">Modify</button>
+                ${r.suggested_start && !r.calendar_event_id ? `<button type="button" class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" data-rec-action="calendar" data-rec-id="${esc(r.id)}">Add to Google Calendar</button>` : ''}
+                <button type="button" class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" data-rec-action="complete" data-rec-id="${esc(r.id)}">Mark Completed</button>
+                <button type="button" class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" data-rec-action="miss" data-rec-id="${esc(r.id)}">Mark Missed</button>
+              </div>
+              ${r.outcome_verified ? `<p class="metric-label" style="margin-top:8px; color:#6ee7b7;">Verified Outcome: ${r.actual_completed ? 'Completed' : 'Did not complete'} ${r.outcome_notes ? '(' + esc(r.outcome_notes) + ')' : ''}</p>` : ''}
+              ${r.calendar_event_id ? `<p class="metric-label" style="margin-top:6px; color:#6ee7b7;">Scheduled in Google Calendar (Event ID: ${esc(r.calendar_event_id)})</p>` : ''}
             </div>
-            <p style="margin-top:12px; font-size:15px;"><strong>Suggested Action:</strong> ${esc(r.suggested_action)}</p>
-            <p style="margin-top:8px; color:#ccc; font-size:13px;"><strong>Reason:</strong> ${esc(r.reason)}</p>
-            <p style="margin-top:8px; color:#aaa; font-size:12px;">
-              Duration: ${r.estimated_duration_min}m &bull;
-              Slot: ${r.suggested_start ? esc(r.suggested_start) : 'Flexible'} &bull;
-              Heuristic Score: ${r.heuristic_score}% &bull; ${mlLine} (${esc(r.confidence_source)})
-            </p>
-            ${evidenceHtml ? `<div style="margin-top:10px; padding:10px; background:rgba(255,255,255,0.03); border-radius:6px;">${evidenceHtml}</div>` : ''}
-            <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
-              <button class="app-btn" style="padding:8px 16px; font-size:12px;" onclick="respondRec('${r.id}', 'accept')">Accept</button>
-              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="respondRec('${r.id}', 'reject')">Reject</button>
-              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="modifyRec('${r.id}', ${r.estimated_duration_min})">Modify</button>
-              ${r.suggested_start && !r.calendar_event_id ? `<button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="pushCalendar('${r.id}', '${esc(r.title)}', '${esc(r.suggested_start)}')">Add to Google Calendar</button>` : ''}
-              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="verifyOutcome('${r.id}', true)">Mark Completed</button>
-              <button class="app-btn app-btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="verifyOutcome('${r.id}', false)">Mark Missed</button>
-            </div>
-            ${r.outcome_verified ? `<p class="metric-label" style="margin-top:8px; color:#6ee7b7;">Verified Outcome: ${r.actual_completed ? 'Completed' : 'Did not complete'} ${r.outcome_notes ? '(' + esc(r.outcome_notes) + ')' : ''}</p>` : ''}
-            ${r.calendar_event_id ? `<p class="metric-label" style="margin-top:6px; color:#6ee7b7;">Scheduled in Google Calendar (Event ID: ${esc(r.calendar_event_id)})</p>` : ''}
-          </div>
-        `;
-      }).join('');
+          `;
+        }).join('') || '<p class="metric-label">No proactive recommendations generated for today.</p>';
+      } catch (err) {
+        statusEl.textContent = `Unable to load recommendations: ${err.message}`;
+      }
     }
 
     async function respondRec(recId, action) {
-      const token = localStorage.getItem('alter_access_token') || '';
       const reason = action === 'reject' ? window.prompt('Optional reason for rejecting:') : null;
-      await fetch(`/api/proactive/recommendations/${recId}/respond`, {
+      const res = await window.AlterApp.apiFetch(`/proactive/recommendations/${encodeURIComponent(recId)}/respond`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ action, reason })
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        window.alert(d.detail || 'Could not update recommendation.');
+      }
       await loadRecommendations();
     }
 
     async function modifyRec(recId, curDur) {
-      const token = localStorage.getItem('alter_access_token') || '';
       const newDur = window.prompt('New duration in minutes:', String(curDur));
       if (!newDur) return;
+      const parsed = parseInt(newDur, 10);
+      if (Number.isNaN(parsed) || parsed < 5) {
+        window.alert('Please enter a valid duration in minutes (minimum 5).');
+        return;
+      }
       const reason = window.prompt('Reason for modification (optional):');
-      await fetch(`/api/proactive/recommendations/${recId}/respond`, {
+      const res = await window.AlterApp.apiFetch(`/proactive/recommendations/${encodeURIComponent(recId)}/respond`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ action: 'modify', modified_duration_min: parseInt(newDur, 10), reason })
+        body: JSON.stringify({ action: 'modify', modified_duration_min: parsed, reason })
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        window.alert(d.detail || 'Could not modify recommendation.');
+      }
       await loadRecommendations();
     }
 
-    async function pushCalendar(recId, title, startStr) {
-      const token = localStorage.getItem('alter_access_token') || '';
-      const ok = window.confirm(`Create Google Calendar event "${title}" at ${startStr}?`);
+    async function pushCalendar(rec) {
+      const ok = window.confirm(`Create Google Calendar event "${rec.title}" at ${rec.suggested_start}?`);
       if (!ok) return;
-      const res = await fetch(`/api/proactive/recommendations/${recId}/schedule-calendar`, {
+      const res = await window.AlterApp.apiFetch(`/proactive/recommendations/${encodeURIComponent(rec.id)}/schedule-calendar`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ confirmed: true })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) window.alert(data.detail || 'Could not schedule event in Google Calendar.');
       await loadRecommendations();
     }
 
     async function verifyOutcome(recId, completed) {
-      const token = localStorage.getItem('alter_access_token') || '';
       const notes = window.prompt('Optional completion notes:');
-      await fetch(`/api/proactive/recommendations/${recId}/outcome`, {
+      const res = await window.AlterApp.apiFetch(`/proactive/recommendations/${encodeURIComponent(recId)}/outcome`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ completed, notes })
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        window.alert(d.detail || 'Could not record outcome.');
+      }
       await loadRecommendations();
     }
+
+    document.getElementById('recs-container').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rec-action]');
+      if (!btn) return;
+      const recId = btn.dataset.recId;
+      const action = btn.dataset.recAction;
+      const rec = recMap[recId];
+      if (!rec) return;
+      if (action === 'accept' || action === 'reject') respondRec(recId, action);
+      else if (action === 'modify') modifyRec(recId, rec.estimated_duration_min);
+      else if (action === 'calendar') pushCalendar(rec);
+      else if (action === 'complete') verifyOutcome(recId, true);
+      else if (action === 'miss') verifyOutcome(recId, false);
+    });
 
     document.getElementById('refresh-recs-btn').addEventListener('click', loadRecommendations);
     document.addEventListener('DOMContentLoaded', loadRecommendations);

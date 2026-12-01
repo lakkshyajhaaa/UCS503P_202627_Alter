@@ -15,36 +15,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Proactive Routine</div>
-        <a href="../../../app/adaptive-routine/todays-plan/index.html" class="sidebar-link active">Today's Plan</a>
-        <a href="../../../app/adaptive-routine/recommendations/index.html" class="sidebar-link">Recommendations</a>
-        <a href="../../../app/adaptive-routine/schedule/index.html" class="sidebar-link">Schedule &amp; Reminders</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Today's Recommended Plan</h1>
@@ -84,21 +55,16 @@
 
   <script src="/app/app-common.js"></script>
   <script>
-    function esc(t) {
-      const d = document.createElement('div');
-      d.textContent = String(t ?? '');
-      return d.innerHTML;
-    }
-
     async function loadOrGeneratePlan(method = 'GET') {
-      const token = localStorage.getItem('alter_access_token') || '';
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const statusEl = document.getElementById('plan-status');
       const cardsEl = document.getElementById('plan-summary-cards');
       const timelineEl = document.getElementById('plan-timeline');
       const conflictsEl = document.getElementById('plan-conflicts');
       const freeEl = document.getElementById('plan-free-slots');
 
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         statusEl.textContent = 'Sign in on Account & Calendar to generate and store your personal daily plan.';
         timelineEl.innerHTML = '<p style="color:#aaa;">Authentication required.</p>';
         return;
@@ -109,18 +75,16 @@
 
       try {
         const res = method === 'POST'
-          ? await fetch('/api/proactive/daily-plan/generate', {
+          ? await window.AlterApp.apiFetch('/proactive/daily-plan/generate', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
               body: JSON.stringify({ timezone: tz, travel_buffer_min: buf })
             })
-          : await fetch(`/api/proactive/daily-plan?timezone=${encodeURIComponent(tz)}&travel_buffer_min=${buf}`, {
-              headers: { 'Authorization': `Bearer ${token}` }
-            });
+          : await window.AlterApp.apiFetch(`/proactive/daily-plan?timezone=${encodeURIComponent(tz)}&travel_buffer_min=${buf}`);
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           statusEl.textContent = data.detail || 'Unable to generate daily plan.';
+          timelineEl.innerHTML = '';
           return;
         }
 
@@ -130,17 +94,17 @@
         cardsEl.innerHTML = `
           <div class="app-card">
             <div class="app-card-title">Upcoming Events</div>
-            <div class="metric-value">${s.upcoming_events_count ?? 0}</div>
-            <div class="metric-label">${s.total_busy_minutes ?? 0} busy minutes</div>
+            <div class="metric-value">${esc(s.upcoming_events_count ?? 0)}</div>
+            <div class="metric-label">${esc(s.total_busy_minutes ?? 0)} busy minutes</div>
           </div>
           <div class="app-card">
             <div class="app-card-title">Available Free Time</div>
-            <div class="metric-value">${s.total_free_minutes ?? 0}m</div>
-            <div class="metric-label">${s.free_slots_count ?? 0} open slot(s) (${s.travel_buffer_min ?? 15}m buffer)</div>
+            <div class="metric-value">${esc(s.total_free_minutes ?? 0)}m</div>
+            <div class="metric-label">${esc(s.free_slots_count ?? 0)} open slot(s) (${esc(s.travel_buffer_min ?? 15)}m buffer)</div>
           </div>
           <div class="app-card">
             <div class="app-card-title">Schedule Conflicts</div>
-            <div class="metric-value">${s.conflicts_count ?? 0}</div>
+            <div class="metric-value">${esc(s.conflicts_count ?? 0)}</div>
             <div class="metric-label">Overloaded: ${s.overloaded ? 'Yes' : 'No'}</div>
           </div>
         `;
@@ -150,7 +114,7 @@
           <div class="feed-item">
             <div class="feed-icon"><span class="badge ${it.fixed ? 'badge-known' : 'badge-inferred'}">${it.fixed ? 'Calendar' : esc(it.priority || 'Plan')}</span></div>
             <div class="feed-content">
-              <p><strong>${esc(it.title)}</strong> (${it.duration_min} min)</p>
+              <p><strong>${esc(it.title)}</strong> (${esc(it.duration_min)} min)</p>
               <div class="feed-meta">${esc(it.start)} &rarr; ${esc(it.end)}${it.reason ? ' &bull; ' + esc(it.reason) : ''}</div>
             </div>
           </div>
@@ -160,7 +124,7 @@
         const resched = data.reschedule_suggestions || [];
         conflictsEl.innerHTML = conflicts.length ? conflicts.map((c, idx) => `
           <div class="feed-item">
-            <div class="feed-icon"><span class="badge badge-inferred">${c.overlap_minutes}m Overlap</span></div>
+            <div class="feed-icon"><span class="badge badge-inferred">${esc(c.overlap_minutes)}m Overlap</span></div>
             <div class="feed-content">
               <p>${esc(c.event_a)} overlaps with ${esc(c.event_b)}</p>
               <div class="feed-meta">${resched[idx] ? 'Suggested reschedule: ' + esc(resched[idx].suggested_start) : 'Review times manually'}</div>
@@ -171,7 +135,7 @@
         const freeSlots = data.free_slots || [];
         freeEl.innerHTML = freeSlots.length ? freeSlots.map(fs => `
           <div class="feed-item">
-            <div class="feed-icon"><span class="badge badge-known">${fs.duration_min}m</span></div>
+            <div class="feed-icon"><span class="badge badge-known">${esc(fs.duration_min)}m</span></div>
             <div class="feed-content">
               <p>${esc(fs.start)} &rarr; ${esc(fs.end)}</p>
             </div>

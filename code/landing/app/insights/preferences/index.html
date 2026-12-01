@@ -15,33 +15,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link active">Preferences</a>
-        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Learned Preferences</h1>
@@ -70,44 +44,41 @@
 
   <script src="/app/app-common.js"></script>
   <script>
-    function esc(t) {
-      const d = document.createElement('div');
-      d.textContent = String(t ?? '');
-      return d.innerHTML;
-    }
-
     document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const statusEl = document.getElementById('pref-status');
       const tbody = document.getElementById('pref-tbody');
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         statusEl.textContent = 'Sign in on Account & Calendar to view your isolated learned preferences.';
         return;
       }
 
-      const res = await fetch('/api/profile', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (!res.ok) {
-        statusEl.textContent = 'Unable to load preferences (please sign in again).';
-        return;
+      try {
+        const res = await window.AlterApp.apiFetch('/profile');
+        if (!res.ok) {
+          statusEl.textContent = 'Unable to load preferences (please sign in again).';
+          return;
+        }
+        const profile = await res.json();
+        const prefs = profile.learned_preferences || [];
+        statusEl.textContent = `Verified feedback: ${profile.positive_feedback_count} positive, ${profile.negative_feedback_count} negative.`;
+        if (prefs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:#aaa;">No personal preferences learned yet. Submit feedback on a prediction.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = prefs.map(p => `
+          <tr>
+            <td>${esc(p.key)}</td>
+            <td>${esc(p.value)}</td>
+            <td><span class="badge ${p.weight >= 0 ? 'badge-known' : 'badge-inferred'}">${esc(p.weight)}</span></td>
+            <td>${esc(p.evidence_count)}</td>
+            <td>${esc(p.contradiction_count)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        statusEl.textContent = `Error loading preferences: ${err.message}`;
       }
-      const profile = await res.json();
-      const prefs = profile.learned_preferences || [];
-      statusEl.textContent = `Verified feedback: ${profile.positive_feedback_count} positive, ${profile.negative_feedback_count} negative.`;
-      if (prefs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="color:#aaa;">No personal preferences learned yet. Submit feedback on a prediction.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = prefs.map(p => `
-        <tr>
-          <td>${esc(p.key)}</td>
-          <td>${esc(p.value)}</td>
-          <td><span class="badge ${p.weight >= 0 ? 'badge-known' : 'badge-inferred'}">${p.weight}</span></td>
-          <td>${p.evidence_count}</td>
-          <td>${p.contradiction_count}</td>
-        </tr>
-      `).join('');
     });
   </script>
 </body>

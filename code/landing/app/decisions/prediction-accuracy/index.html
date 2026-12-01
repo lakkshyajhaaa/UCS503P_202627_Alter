@@ -30,33 +30,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link active">Model Readiness</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">ML Evaluation &amp; Model Readiness</h1>
@@ -149,6 +123,7 @@
     }
 
     async function loadEvaluationDashboard() {
+      await window.AlterApp.ready;
       const cards = document.getElementById('ml-cards');
       const auditBody = document.getElementById('audit-body');
       const compBody = document.getElementById('comparison-body');
@@ -156,12 +131,12 @@
       const impBody = document.getElementById('importance-body');
       const ablBody = document.getElementById('ablation-body');
 
-      const token = localStorage.getItem('alter_access_token') || '';
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-
       try {
-        const res = await fetch('/api/ml/evaluation', { headers });
-        const data = await res.json();
+        const res = await window.AlterApp.apiFetch('/ml/evaluation');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.readiness) {
+          throw new Error(data.detail || `ML evaluation request failed (${res.status})`);
+        }
         const ep = data.readiness.episodic_baseline;
         const fb = data.readiness.user_feedback_learning;
         const audit = data.dataset_audit;
@@ -320,19 +295,22 @@
     }
 
     async function loadRegisteredModels() {
+      await window.AlterApp.ready;
       const regBody = document.getElementById('models-registry-body');
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         regBody.innerHTML = '<p class="metric-label">Sign in as an administrator (`ADMIN_EMAILS`) to view registered versions and trigger rollbacks.</p>';
         return;
       }
       try {
-        const res = await fetch('/api/ml/models', { headers: { 'Authorization': `Bearer ${token}` } });
+        const res = await window.AlterApp.apiFetch('/ml/models');
         if (res.status === 403) {
           regBody.innerHTML = '<p class="metric-label">Admin privileges required (`ADMIN_EMAILS`) to manage registered models.</p>';
           return;
         }
-        if (!res.ok) return;
+        if (!res.ok) {
+          regBody.innerHTML = `<p class="metric-label" style="color:#fca5a5;">Unable to load model registry (${res.status}).</p>`;
+          return;
+        }
         const models = await res.json();
         if (!models.length) {
           regBody.innerHTML = '<p class="metric-label">No models registered yet. Click <strong>Benchmark &amp; Promote Best</strong> to initialize an eligible synthetic baseline.</p>';
@@ -349,13 +327,15 @@
                   <td>${m.is_personalized ? 'Yes' : 'No (Synthetic)'}</td>
                   <td>${esc(pct((m.metrics || {}).f1_score))}</td>
                   <td>${m.is_active ? '<span class="eval-badge eval-badge-ok">Active</span>' : '<span class="eval-badge eval-badge-warn">Inactive</span>'}</td>
-                  <td>${m.is_active ? '—' : `<button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="rollbackVersion('${esc(m.version)}')">Activate / Rollback</button>`}</td>
+                  <td>${m.is_active ? '—' : `<button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px;font-size:11px;" data-rollback-ver="${esc(m.version)}">Activate / Rollback</button>`}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         `;
-      } catch (e) {}
+      } catch (e) {
+        regBody.innerHTML = `<p class="metric-label" style="color:#fca5a5;">Error loading registry: ${esc(e.message)}</p>`;
+      }
     }
 
     async function rollbackVersion(version) {
@@ -363,25 +343,31 @@
       await callAdminEndpoint('/api/ml/rollback', { version }, `rollback to ${version}`);
     }
 
+    document.getElementById('models-registry-body').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rollback-ver]');
+      if (!btn) return;
+      rollbackVersion(btn.dataset.rollbackVer);
+    });
+
     async function callAdminEndpoint(url, payload, label) {
+      await window.AlterApp.ready;
       const out = document.getElementById('train-output');
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         out.textContent = 'Sign in with an admin account on Settings -> Account & Calendar first.';
         return;
       }
       out.textContent = `Running ${label}...`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      out.textContent = JSON.stringify(data, null, 2);
-      await loadEvaluationDashboard();
+      try {
+        const res = await window.AlterApp.apiFetch(url, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        out.textContent = JSON.stringify(data, null, 2);
+        if (res.ok) await loadEvaluationDashboard();
+      } catch (err) {
+        out.textContent = `Request failed: ${err.message}`;
+      }
     }
 
     document.getElementById('eval-run-btn').addEventListener('click', () => callAdminEndpoint('/api/ml/evaluate', { promote_best: false }, 'Phase 5 benchmark'));

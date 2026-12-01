@@ -121,26 +121,30 @@
         `;
       }
 
+      const feedEl = document.getElementById('overview-feed');
       try {
         const memRes = await window.AlterApp.apiFetch('/memories/episodic?limit=4');
-        const feedEl = document.getElementById('overview-feed');
-        if (memRes.ok) {
-          const memories = await memRes.json();
-          if (!memories.length) {
-            feedEl.innerHTML = '<p class="metric-label">No episodic memories available.</p>';
-            return;
-          }
-          feedEl.innerHTML = memories.map(mem => `
-            <div class="feed-item">
-              <div class="feed-icon"><span class="badge badge-known">Mem</span></div>
-              <div class="feed-content">
-                <p>${esc(mem.content)}</p>
-                <div class="feed-meta">Episodic &bull; ${esc((mem.metadata && mem.metadata.date) || 'Recorded')}</div>
-              </div>
-            </div>
-          `).join('');
+        if (!memRes.ok) {
+          feedEl.innerHTML = '<p style="color:#fca5a5;">Unable to load recent episodic memories.</p>';
+          return;
         }
-      } catch (e) {}
+        const memories = await memRes.json();
+        if (!memories.length) {
+          feedEl.innerHTML = '<p class="metric-label">No episodic memories available.</p>';
+          return;
+        }
+        feedEl.innerHTML = memories.map(mem => `
+          <div class="feed-item">
+            <div class="feed-icon"><span class="badge badge-known">Mem</span></div>
+            <div class="feed-content">
+              <p>${esc(mem.content)}</p>
+              <div class="feed-meta">Episodic &bull; ${esc((mem.metadata && mem.metadata.date) || 'Recorded')}</div>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        feedEl.innerHTML = `<p style="color:#fca5a5;">${esc(e.message)}</p>`;
+      }
     }
 
     document.addEventListener('DOMContentLoaded', loadOverview);

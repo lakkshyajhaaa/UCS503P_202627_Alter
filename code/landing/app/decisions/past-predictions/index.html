@@ -15,33 +15,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link active">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Past Predictions</h1>
@@ -71,26 +45,19 @@
 
   <script src="/app/app-common.js"></script>
   <script>
-    function esc(t) {
-      const d = document.createElement('div');
-      d.textContent = String(t ?? '');
-      return d.innerHTML;
-    }
-
     async function loadHistory() {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const statusEl = document.getElementById('history-status');
       const tbody = document.getElementById('history-tbody');
-      const token = localStorage.getItem('alter_access_token') || '';
-      if (!token) {
+      if (!window.AlterApp.getToken()) {
         statusEl.textContent = 'Sign in on Account & Calendar to view your isolated prediction history.';
         tbody.innerHTML = '';
         return;
       }
 
       try {
-        const res = await fetch('/api/predictions/history', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const res = await window.AlterApp.apiFetch('/predictions/history');
         if (!res.ok) throw new Error('Unable to load prediction history');
         const rows = await res.json();
         statusEl.textContent = `${rows.length} prediction record(s) found for your account.`;
@@ -102,11 +69,11 @@
           <tr>
             <td>${esc(r.scenario)}</td>
             <td>${esc(r.predicted_action)}</td>
-            <td>${r.heuristic_confidence}%</td>
-            <td>${r.model_probability !== null ? r.model_probability + '%' : 'N/A'}</td>
+            <td>${esc(r.heuristic_confidence)}%</td>
+            <td>${r.model_probability !== null ? esc(r.model_probability) + '%' : 'N/A'}</td>
             <td>${r.outcome_verified ? `<span class="badge badge-known">${esc(r.actual_outcome)}</span>` : '<span class="badge badge-inferred">Pending</span>'}</td>
             <td>
-              ${r.outcome_verified ? '-' : `<button class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="recordOutcome('${r.prediction_id}')">Record Outcome</button>`}
+              ${r.outcome_verified ? '-' : `<button type="button" class="app-btn app-btn-secondary" style="padding:4px 10px; font-size:11px;" data-pred-id="${esc(r.prediction_id)}">Record Outcome</button>`}
             </td>
           </tr>
         `).join('');
@@ -116,25 +83,33 @@
     }
 
     async function recordOutcome(predId) {
-      const token = localStorage.getItem('alter_access_token') || '';
       const outcomeText = window.prompt('Enter actual outcome (e.g., Completed study block / Declined invite):');
       if (!outcomeText) return;
       const positive = window.confirm('Click OK if outcome was positive/completed, or Cancel if skipped/incomplete.');
-      const res = await fetch(`/api/predictions/${predId}/outcome`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          actual_outcome: outcomeText,
-          actual_label: positive ? 1 : 0
-        })
-      });
-      if (res.ok) {
+      try {
+        const res = await window.AlterApp.apiFetch(`/predictions/${encodeURIComponent(predId)}/outcome`, {
+          method: 'POST',
+          body: JSON.stringify({
+            actual_outcome: outcomeText,
+            actual_label: positive ? 1 : 0
+          })
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          window.alert(d.detail || 'Could not record outcome.');
+          return;
+        }
         await loadHistory();
+      } catch (e) {
+        window.alert(`Failed to record outcome: ${e.message}`);
       }
     }
+
+    document.getElementById('history-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-pred-id]');
+      if (!btn) return;
+      recordOutcome(btn.dataset.predId);
+    });
 
     document.addEventListener('DOMContentLoaded', loadHistory);
   </script>

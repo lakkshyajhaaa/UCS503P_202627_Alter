@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulate Decision — Alter App</title>
   <link rel="stylesheet" href="../../../styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
   <style>
     .prompt-chips {
       display: flex;
@@ -44,33 +45,7 @@
   </div>
 
   <div class="app-layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link active">Simulate Decision</a>
-        <a href="../../../app/decisions/past-predictions/index.html" class="sidebar-link">Past Predictions</a>
-        <a href="../../../app/decisions/prediction-accuracy/index.html" class="sidebar-link">Model Readiness</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory &amp; Insights</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-        <a href="../../../app/insights/preferences/index.html" class="sidebar-link">Preferences</a>
-        <a href="../../../app/insights/behavioral-patterns/index.html" class="sidebar-link">Patterns</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Simulate Decision</h1>
@@ -126,8 +101,6 @@
     </main>
   </div>
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
-
   <script src="/app/app-common.js"></script>
   <script>
     let lastSimulation = null;
@@ -141,7 +114,7 @@
       const params = new URLSearchParams(window.location.search);
       const q = params.get('q') || params.get('scenario');
       if (q) {
-        document.getElementById('sim-input').value = decodeURIComponent(q);
+        document.getElementById('sim-input').value = q;
         setTimeout(() => {
           document.getElementById('sim-btn').click();
         }, 150);
@@ -149,6 +122,8 @@
     });
 
     document.getElementById('sim-btn').addEventListener('click', async function() {
+      await window.AlterApp.ready;
+      const esc = window.AlterApp.esc;
       const btn = this;
       let input = (document.getElementById('sim-input').value || '').trim();
       if (!input) {
@@ -159,7 +134,7 @@
       btn.innerText = 'Simulating via Twin Engine...';
       btn.style.opacity = '0.7';
       btn.disabled = true;
-      
+
       const resultsDiv = document.getElementById('sim-results');
       resultsDiv.classList.remove('hidden');
       resultsDiv.style.display = 'grid';
@@ -171,44 +146,39 @@
       document.getElementById('fb-status').textContent = '';
 
       try {
-        const token = localStorage.getItem('alter_access_token') || '';
-        const reqHeaders = { 'Content-Type': 'application/json' };
-        if (token) reqHeaders['Authorization'] = `Bearer ${token}`;
-
-        const res = await fetch('/api/simulate', {
+        const res = await window.AlterApp.apiFetch('/simulate', {
           method: 'POST',
-          headers: reqHeaders,
           body: JSON.stringify({ scenario: input })
         });
-        
+
         if (!res.ok) throw new Error("Twin Engine API returned status " + res.status);
         const data = await res.json();
         lastSimulation = { scenario: input, data };
-        
+
         document.getElementById('sim-prediction').innerText = data.prediction;
-        const modelLabel = data.embedding_model ? ` &bull; ${data.embedding_model}` : '';
+        const modelLabel = data.embedding_model ? ` &bull; ${esc(data.embedding_model)}` : '';
         document.getElementById('sim-confidence').innerHTML =
-          `<strong style="color:#10b981;">Confidence: ${data.confidence}%</strong>${modelLabel}` +
-          (data.explanation ? `<div style="margin-top:8px; color:#ccc; font-size:13px;">${data.explanation}</div>` : '');
+          `<strong style="color:#10b981;">Confidence: ${esc(data.confidence)}%</strong>${modelLabel}` +
+          (data.explanation ? `<div style="margin-top:8px; color:#ccc; font-size:13px;">${esc(data.explanation)}</div>` : '');
 
         const explainEl = document.getElementById('sim-confidence-explain');
         if (data.confidence_breakdown) {
           const cb = data.confidence_breakdown;
           const unc = data.uncertainty || {};
           const mlText = cb.model_probability_pct !== null && cb.model_probability_pct !== undefined
-            ? `Activity-Completion ML (${data.model_version}): ${cb.model_probability_pct}% (${cb.model_calibrated ? 'calibrated' : 'uncalibrated'}${unc.is_synthetic_model ? ', synthetic' : ''})`
+            ? `Activity-Completion ML (${esc(data.model_version)}): ${esc(cb.model_probability_pct)}% (${cb.model_calibrated ? 'calibrated' : 'uncalibrated'}${unc.is_synthetic_model ? ', synthetic' : ''})`
             : `ML Model: ${cb.ml_applicability === 'withheld_objective_mismatch' ? 'Withheld (objective mismatch)' : 'Not active or fallback only'}`;
           const warnHtml = (unc.warnings && unc.warnings.length)
-            ? `<div style="margin-top:6px; color:#fcd34d; font-size:12px;">${unc.warnings.map(w => `Warning: ${w}`).join('<br>')}</div>`
+            ? `<div style="margin-top:6px; color:#fcd34d; font-size:12px;">${unc.warnings.map(w => `Warning: ${esc(w)}`).join('<br>')}</div>`
             : '';
           explainEl.innerHTML =
-            `<strong>Confidence Breakdown:</strong> Heuristic Confidence: ${cb.heuristic_score ?? data.confidence}% &bull; ${mlText}<br>` +
-            `<span style="color:#aaa;">Top Similarity: ${cb.top_semantic_similarity ?? cb.mean_top_similarity} &bull; Evidence Agreement: ${cb.evidence_agreement} &bull; Feedback Alignment: ${cb.feedback_alignment}</span><br>` +
-            `<span style="color:#888;">${cb.calibration_note}</span>` +
+            `<strong>Confidence Breakdown:</strong> Heuristic Confidence: ${esc(cb.heuristic_score ?? data.confidence)}% &bull; ${mlText}<br>` +
+            `<span style="color:#aaa;">Top Similarity: ${esc(cb.top_semantic_similarity ?? cb.mean_top_similarity)} &bull; Evidence Agreement: ${esc(cb.evidence_agreement)} &bull; Feedback Alignment: ${esc(cb.feedback_alignment)}</span><br>` +
+            `<span style="color:#888;">${esc(cb.calibration_note)}</span>` +
             warnHtml;
           explainEl.style.display = 'block';
         }
-        
+
         const reasoningList = document.getElementById('sim-reasoning');
         reasoningList.innerHTML = '';
 
@@ -217,13 +187,13 @@
             <div class="feed-item">
               <div class="feed-icon"><span class="badge badge-known">Context</span></div>
               <div class="feed-content">
-                <p>${data.contextual_factors.join(' &bull; ')}</p>
+                <p>${data.contextual_factors.map(esc).join(' &bull; ')}</p>
                 <div class="feed-meta">Contextual &amp; Profile Signals</div>
               </div>
             </div>
           `;
         }
-        
+
         if (data.reasoning && data.reasoning.length > 0) {
           data.reasoning.forEach(r => {
             const badgeType = r.is_inferred ? 'badge-inferred' : 'badge-known';
@@ -233,8 +203,8 @@
               <div class="feed-item">
                 <div class="feed-icon"><span class="badge ${badgeType}">${badgeText}</span></div>
                 <div class="feed-content">
-                  <p>${r.content}</p>
-                  <div class="feed-meta">${r.type.toUpperCase()} Memory Match${simText}</div>
+                  <p>${esc(r.content)}</p>
+                  <div class="feed-meta">${esc((r.type || 'memory').toUpperCase())} Memory Match${simText}</div>
                 </div>
               </div>
             `;
@@ -244,10 +214,10 @@
         }
 
         document.getElementById('feedback-panel').style.display = 'block';
-        
+
       } catch(e) {
         document.getElementById('sim-prediction').innerText = "Simulation Notice";
-        document.getElementById('sim-confidence').innerHTML = `<span style="color:#f87171;">Twin Engine response: ${e.message}</span>`;
+        document.getElementById('sim-confidence').innerHTML = `<span style="color:#f87171;">Twin Engine response: ${esc(e.message)}</span>`;
         document.getElementById('sim-reasoning').innerHTML = `<p style="color:#aaa;">Unable to reach serverless Python API. Verify backend deployment.</p>`;
       } finally {
         btn.innerText = 'Simulate Scenario';
@@ -257,8 +227,9 @@
     });
 
     async function sendFeedback(isCorrect) {
+      await window.AlterApp.ready;
       const statusEl = document.getElementById('fb-status');
-      const token = localStorage.getItem('alter_access_token') || '';
+      const token = window.AlterApp.getToken();
       if (!token) {
         statusEl.style.color = '#fca5a5';
         statusEl.textContent = 'Please sign in on Settings -> Account & Calendar before submitting personal feedback.';
@@ -271,12 +242,8 @@
       const reason = (document.getElementById('fb-reason').value || '').trim() || null;
 
       try {
-        const res = await fetch('/api/feedback', {
+        const res = await window.AlterApp.apiFetch('/feedback', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
           body: JSON.stringify({
             scenario: lastSimulation.scenario,
             prediction: lastSimulation.data.prediction,
@@ -287,7 +254,7 @@
             prediction_id: lastSimulation.data.prediction_id || null
           })
         });
-        const resData = await res.json();
+        const resData = await res.json().catch(() => ({}));
         if (!res.ok) {
           statusEl.style.color = '#fca5a5';
           statusEl.textContent = resData.detail || 'Could not record feedback.';

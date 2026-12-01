@@ -44,29 +44,7 @@
 
   <div class="app-layout">
 
-  <aside class="sidebar">
-    <div class="sidebar-logo">ALTER APP</div>
-    <nav class="sidebar-nav">
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Engine</div>
-        <a href="../../../app/overview/index.html" class="sidebar-link">Overview</a>
-        <a href="../../../app/decisions/simulate-decision/index.html" class="sidebar-link">Simulate Decision</a>
-        <a href="../../../app/ask-twin/index.html" class="sidebar-link">Ask Alter</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">Memory</div>
-        <a href="../../../app/memory/semantic/index.html" class="sidebar-link">Semantic</a>
-        <a href="../../../app/memory/episodic/index.html" class="sidebar-link">Episodic</a>
-        <a href="../../../app/memory/behavioral/index.html" class="sidebar-link">Behavioral</a>
-      </div>
-      <div class="sidebar-nav-group">
-        <div class="sidebar-nav-title">System</div>
-        <a href="../../../app/settings/profile/index.html" class="sidebar-link">Settings</a>
-        <a href="../../../app/settings/account/index.html" class="sidebar-link active">Account &amp; Calendar</a>
-        <a href="../../../index.html" class="sidebar-link">Back to Site</a>
-      </div>
-    </nav>
-  </aside>
+  <aside class="sidebar"></aside>
 
     <main class="app-content">
       <h1 class="app-page-title">Account &amp; Integrations</h1>
@@ -153,16 +131,7 @@
     }
 
     async function apiFetch(path, options = {}) {
-      const token = getToken();
-      const headers = Object.assign({}, options.headers || {});
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (options.body && !headers['Content-Type']) {
-        headers['Content-Type'] = 'application/json';
-      }
-      return fetch(`${API_BASE}${path}`, Object.assign({}, options, {
-        headers,
-        credentials: 'same-origin'
-      }));
+      return window.AlterApp.apiFetch(path, options);
     }
 
     function renderEvents(events) {
@@ -297,6 +266,7 @@
           return;
         }
         setToken(data.access_token);
+        await window.AlterApp.refreshSession();
         showBanner('success', endpoint === '/register' ? 'Account created and signed in.' : 'Signed in successfully.');
         await refreshSessionAndCalendar();
       } catch (err) {
@@ -306,10 +276,10 @@
 
     document.getElementById('login-btn').addEventListener('click', () => handleAuth('/login'));
     document.getElementById('register-btn').addEventListener('click', () => handleAuth('/register'));
-    document.getElementById('sign-out-btn').addEventListener('click', () => {
-      setToken('');
+    document.getElementById('sign-out-btn').addEventListener('click', async () => {
+      await window.AlterApp.logout(false);
       showBanner('success', 'Signed out.');
-      refreshSessionAndCalendar();
+      await refreshSessionAndCalendar(true);
     });
 
     document.getElementById('connect-calendar-btn').addEventListener('click', async () => {
@@ -364,6 +334,7 @@
           return;
         }
         updateCalendarUI({ connected: false });
+        document.getElementById('calendar-events-list').innerHTML = '';
         showBanner('success', 'Google Calendar disconnected and tokens deleted.');
       } catch (err) {
         showBanner('error', `Disconnect failed: ${err.message}`);
@@ -371,6 +342,7 @@
     });
 
     document.addEventListener('DOMContentLoaded', async () => {
+      await window.AlterApp.ready;
       const params = new URLSearchParams(window.location.search);
       const calParam = params.get('calendar');
       let hasBanner = false;
