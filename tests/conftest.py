@@ -22,6 +22,7 @@ os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode("ascii")
 os.environ["GOOGLE_CLIENT_ID"] = "test-google-client-id"
 os.environ["GOOGLE_CLIENT_SECRET"] = "test-google-client-secret"
 os.environ["GOOGLE_REDIRECT_URI"] = "http://localhost:8000/api/auth/google/callback"
+os.environ["OAUTH_COOKIE_SECURE"] = "false"
 os.environ["EMBEDDING_LOCAL_ONLY"] = "true"
 os.environ["MODEL_ARTIFACTS_DIR"] = _TEST_ARTIFACTS_DIR
 os.environ["DISABLE_BACKGROUND_SCHEDULER"] = "true"

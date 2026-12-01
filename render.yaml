@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: alter-ai-twin
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn code.src.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: EMBEDDING_MODEL_NAME
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: EMBEDDING_DEVICE
+        value: cpu
+      - key: EMBEDDING_LOCAL_ONLY
+        value: "false"
+      - key: OAUTH_COOKIE_SECURE
+        value: "true"
+      - key: DISABLE_BACKGROUND_SCHEDULER
+        value: "false"

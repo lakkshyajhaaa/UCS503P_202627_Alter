@@ -51,13 +51,20 @@ ENCRYPTION_KEY: bytes = _load_encryption_key()
 if JWT_SECRET.encode("utf-8") == ENCRYPTION_KEY:
     raise ValueError("JWT_SECRET and ENCRYPTION_KEY must be separate secrets.")
 
+_IS_SERVERLESS: bool = bool(
+    os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+)
+
 GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REDIRECT_URI: str = os.getenv(
     "GOOGLE_REDIRECT_URI",
     "http://localhost:8000/api/auth/google/callback",
 ).strip()
-OAUTH_COOKIE_SECURE: bool = os.getenv("OAUTH_COOKIE_SECURE", "false").lower() == "true"
+OAUTH_COOKIE_SECURE: bool = (
+    os.getenv("OAUTH_COOKIE_SECURE", "true" if os.getenv("VERCEL") else "false").lower()
+    == "true"
+)
 
 # Phase 2 Semantic Embedding configuration
 EMBEDDING_MODEL_NAME: str = os.getenv(
@@ -78,9 +85,14 @@ ADMIN_EMAILS: list[str] = [
 ]
 MIN_FEEDBACK_TRAINING_SAMPLES: int = int(os.getenv("MIN_FEEDBACK_TRAINING_SAMPLES", "20"))
 MIN_EPISODIC_TRAINING_SAMPLES: int = int(os.getenv("MIN_EPISODIC_TRAINING_SAMPLES", "100"))
+_DEFAULT_ARTIFACTS_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "model_artifacts"
+)
+if _IS_SERVERLESS or not os.access(os.path.dirname(_DEFAULT_ARTIFACTS_DIR), os.W_OK):
+    _DEFAULT_ARTIFACTS_DIR = "/tmp/alter_model_artifacts"
 MODEL_ARTIFACTS_DIR: str = os.getenv(
     "MODEL_ARTIFACTS_DIR",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_artifacts"),
+    _DEFAULT_ARTIFACTS_DIR,
 ).strip()
 
 # Phase 4 Proactive Intelligence & Local Reminder Scheduler configuration
@@ -89,7 +101,11 @@ REMINDER_POLL_INTERVAL_SECONDS: int = int(
     os.getenv("REMINDER_POLL_INTERVAL_SECONDS", "60")
 )
 DISABLE_BACKGROUND_SCHEDULER: bool = (
-    os.getenv("DISABLE_BACKGROUND_SCHEDULER", "false").lower() == "true"
+    os.getenv(
+        "DISABLE_BACKGROUND_SCHEDULER",
+        "true" if _IS_SERVERLESS else "false",
+    ).lower()
+    == "true"
 )
 CORS_ORIGINS: list[str] = [
     o.strip()

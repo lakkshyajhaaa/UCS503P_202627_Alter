@@ -19,7 +19,7 @@ for _p in ([_code_dir, _root_dir] if __package__ else [_current_dir, _code_dir, 
 
 if __package__:
     from .config import CORS_ORIGINS, EMBEDDING_MODEL_NAME
-    from .database import get_db
+    from .database import ensure_tables_created, get_db
     from .models import (
         EvaluationRun,
         Memory,
@@ -46,7 +46,7 @@ if __package__:
     from .retrieval import get_accessible_memories, retrieve_semantic_memories
 else:
     from config import CORS_ORIGINS, EMBEDDING_MODEL_NAME
-    from database import get_db
+    from database import ensure_tables_created, get_db
     from models import (
         EvaluationRun,
         Memory,
@@ -104,6 +104,7 @@ def _install_windows_socket_disconnect_guard() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     _install_windows_socket_disconnect_guard()
+    ensure_tables_created()
     start_reminder_scheduler()
     try:
         yield
