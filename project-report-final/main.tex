@@ -1,0 +1,578 @@
+\documentclass{tietreport}
+
+% Core packages used by the TIET report template
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{etoolbox}
+\usepackage{xurl}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+
+% Bibliography configuration
+\usepackage[
+  date=year,
+  style=alphabetic,
+  backend=biber,
+  sorting=nyt,
+  maxnames=5,
+  minnames=3,
+  maxalphanames=4,
+  minalphanames=3,
+  backref=true,
+  doi=false,
+  isbn=false,
+  url=true,
+  eprint=false
+]{biblatex}
+\addbibresource{references.bib}
+
+\setlength{\emergencystretch}{3em}
+\setlength{\headheight}{14.5pt}
+\raggedbottom
+\hypersetup{hidelinks}
+
+% Keep headings with enough following text. If the remaining space on a
+% page is too small, the heading automatically moves to the next page.
+\pretocmd{\section}{\Needspace{16\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{10\baselineskip}}{}{}
+\pretocmd{\subsubsection}{\Needspace{6\baselineskip}}{}{}
+\renewcommand{\arraystretch}{1.18}
+
+% ------------------------------------------------------------------
+% Title-page information
+% ------------------------------------------------------------------
+\TitlePageHeader{SOFTWARE ENGINEERING (UCS503)}
+\ProjectTitle{AI Twin}
+\ProjectSubTitle{A Personal Digital Replica for Memory, Behavioural Modelling, Decision Simulation, and Adaptive Goal Support}
+\author{%
+  \texttt{102403078} Lakkshya Jha \\
+  \texttt{1024030713} Saksham Raj \\
+  \texttt{1024030697} Noorsharn Singh%
+}
+\TitlePageSubText{Group: \texttt{3C52} \\ BE Third Year, Computer Engineering}
+\AdvisorName{PARAMVEER KAUR}
+\TitlePageFooterText{{%
+    \large End-Semester Evaluation \\[0.2cm]
+    \bfseries Computer Science and Engineering Department%
+  } \\[0.15cm]
+  Thapar Institute of Engineering and Technology, Patiala%
+}
+
+\begin{document}
+\let\cleardoublepage\clearpage
+% Avoid duplicate PDF page destinations between front matter and main text.
+\hypersetup{pageanchor=false}
+\maketitle
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\hypersetup{pageanchor=true}
+
+% ==================================================================
+% ABSTRACT
+% ==================================================================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+AI Twin, developed under the project name \textit{Alter}, is a personal digital-twin system intended to build and use a structured representation of an individual's memories, preferences, goals, and behavioural patterns. The end-semester implementation extends the initial requirements and interface prototype into a working software system with a Python/FastAPI backend, a browser-based HTML/CSS/JavaScript client, and a persistent SQLite database managed through SQLAlchemy. The implemented backend includes account authentication, user-scoped memory management, semantic embeddings and retrieval, feedback collection, recency-weighted behavioural profiling, decision simulation, goal management, proactive daily planning, reminders, optional Google Calendar integration, and a controlled machine-learning evaluation pipeline.
+
+The semantic retrieval component uses the Sentence-Transformers \path{all-MiniLM-L6-v2} model to generate 384-dimensional embeddings, with a deterministic offline fallback when model weights are unavailable. The machine-learning evaluation uses 663 chronological episodic records and a 60/20/20 train-validation-test split. A calibrated Gradient Boosting model achieved 0.9098 test accuracy and 0.8500 test F1 on the complete test set. However, the source dataset is synthetic and contains uniform labels for several fixed-schedule categories. The model is therefore explicitly treated as a synthetic activity-completion baseline, not as proof of personalised decision prediction. Personal feedback-model training remains disabled until sufficient verified user outcomes are collected.
+
+This report documents the implemented architecture, software modules, evaluation results, security controls, limitations, and future work. It distinguishes implemented functionality from optional integrations and capabilities that still require real-user validation.
+
+\clearpage
+
+% ==================================================================
+% CHAPTER 1
+% ==================================================================
+\chapter{Introduction}
+
+\section{Background and Context}
+Conventional AI assistants generally respond to the immediate request and may not maintain a reliable, structured understanding of an individual across interactions. Important context such as preferences, prior experiences, commitments, goals, and recurring behaviour can remain fragmented. As a result, recommendations may be generic or inconsistent with the user's actual circumstances.
+
+\textit{AI Twin} addresses this limitation by maintaining an evolving digital representation of a user. The project follows a five-stage cycle: \textit{Remember, Understand, Predict, Adapt, and Learn}. It stores personal information in distinct memory categories, retrieves relevant historical context, derives behavioural preferences from evidence, predicts likely outcomes in selected situations, and uses user feedback to improve subsequent outputs.
+
+The project is implemented in the repository under the name \textit{Alter}. The system is designed as a modular application rather than as a wrapper around a directly hosted large-language-model API. Its current prediction workflow is based on semantic retrieval, explicit feedback, profile features, calendar context, and selected supervised machine-learning models. This design makes the evidence and limitations of a prediction inspectable.
+
+\section{Problem Statement}
+A personal assistant that does not preserve and organise user context faces several problems:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Fragmented memory:} previous experiences and preferences are not consistently available to later interactions.
+  \item \textbf{Generic recommendations:} suggestions may ignore the user's schedule, commitments, habits, and prior outcomes.
+  \item \textbf{Weak explainability:} a prediction may not identify the memories or behavioural signals that influenced it.
+  \item \textbf{Unverified learning:} an AI-generated prediction must not be treated as evidence of what the user actually did.
+  \item \textbf{Privacy and ownership:} private memories, feedback, goals, and connected calendar data must be isolated by account.
+\end{itemize}
+The problem addressed by AI Twin is to develop a privacy-conscious personal system that stores and retrieves user context, derives cautious behavioural insights, supports decision simulation and goal planning, and updates its model using verified feedback rather than unconfirmed predictions.
+
+\section{Aim and Objectives}
+The aim is to implement a modular personal digital twin that can remember relevant information, understand patterns, predict selected outcomes, adapt goal-related support, and learn from verified user feedback. The project objectives are:
+\begin{enumerate}[leftmargin=*]
+  \item Implement persistent semantic, episodic, and behavioural memory with user-scoped create, read, update, and delete operations.
+  \item Generate and persist semantic embeddings to support context-aware memory retrieval.
+  \item Maintain a dynamic user profile containing recency-weighted preference and behavioural signals.
+  \item Implement evidence-aware decision simulation that reports retrieved evidence, confidence information, and uncertainty.
+  \item Provide goal management, proactive daily plans, recommendations, and reminder workflows.
+  \item Integrate optional calendar context while preserving explicit user confirmation for event creation.
+  \item Evaluate activity-completion prediction models using chronological data splits and report dataset limitations.
+  \item Apply authentication, authorisation, data isolation, token encryption, and user-controlled memory management.
+\end{enumerate}
+
+\section{Scope and Current Status}
+The implemented system is a single-user-account personal assistant prototype with a browser-based interface and a REST API. The repository contains the backend, frontend pages, database, migration scripts, automated test suite, and documentation. The current implementation covers the core memory and retrieval workflow as well as several extended modules for feedback, behavioural profiling, goal support, calendar context, reminders, and machine-learning evaluation.
+
+The system does not yet establish that it can accurately reproduce every aspect of a real person's decisions. In particular, the benchmark dataset is synthetic, and personalised feedback-model training is gated until verified real-user outcomes are available. Google Calendar functionality also requires user-supplied OAuth credentials and an explicit authorisation flow.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{42mm}p{95mm}}
+\toprule
+\textbf{Project item} & \textbf{Current detail} \\
+\midrule
+Course & UCS503 -- Software Engineering \\
+Project & AI Twin (repository/application name: Alter) \\
+Group & 3C52 \\
+Faculty guide & Paramveer Kaur \\
+Evaluation & End-Semester Evaluation \\
+Development status & Prototype implemented; backend modules and evaluation pipeline available in the repository \\
+Repository & \url{https://github.com/lakkshyajhaaa/UCS503P_202627_Alter} \\
+\bottomrule
+\end{tabular}
+\caption{Project information and implementation status.}
+\label{tab:projectinfo}
+\end{table}
+
+% ==================================================================
+% CHAPTER 2
+% ==================================================================
+\chapter{Requirements and Development Methodology}
+
+\section{Development Methodology}
+The project was developed incrementally. Work was organised into implementation phases so that memory, retrieval, behavioural learning, prediction, proactive planning, and evaluation could be built and verified as separate modules. The repository contains six database migration scripts, with the final migration adding persistent OAuth state and goal-related structures. Migrations are designed to be repeatable and to preserve the existing baseline memory records.
+
+The team maintained weekly engineering journals and resolved implementation tickets covering the visual design system, behavioural dataset modelling, local asset-path portability, dashboard and memory views, decision-simulator integration, database concurrency, packaging, deployment constraints, and the backend inference workflow.
+
+\section{Functional Requirements}
+The principal functional requirements and their implementation status are summarised below.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{13mm}p{77mm}p{42mm}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Implementation status} \\
+\midrule
+FR1 & Register, authenticate, and manage a user session. & Implemented \\
+FR2 & Store semantic, episodic, and behavioural memories. & Implemented \\
+FR3 & Retrieve memories using semantic similarity. & Implemented \\
+FR4 & Create, edit, and delete user-owned memories. & Implemented \\
+FR5 & Maintain user preferences and behavioural profile. & Implemented \\
+FR6 & Submit feedback and verify prediction outcomes. & Implemented \\
+FR7 & Simulate a decision using memories, feedback, and context. & Implemented \\
+FR8 & Create and update personal goals. & Implemented \\
+FR9 & Generate daily plans and proactive recommendations. & Implemented \\
+FR10 & Synchronise calendar context and create confirmed events. & Implemented; Google OAuth configuration required \\
+FR11 & Generate reminders and track recommendation outcomes. & Implemented \\
+FR12 & Benchmark, register, promote, and roll back ML models. & Implemented through controlled/admin workflows \\
+\bottomrule
+\end{tabular}
+\caption{Functional requirements and status based on the repository implementation.}
+\label{tab:functional}
+\end{table}
+
+\section{Non-Functional Requirements}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Privacy:} private user data is associated with a user identifier and is not exposed through unauthenticated legacy endpoints.
+  \item \textbf{Security:} passwords are hashed; API access uses signed tokens; Google OAuth tokens are encrypted before persistence.
+  \item \textbf{Maintainability:} the backend is divided into modules for authentication, memory, retrieval, profiling, prediction, calendar, proactive planning, and evaluation.
+  \item \textbf{Reliability:} database migrations are intended to be idempotent and preserve baseline records; the embedding component has an offline fallback.
+  \item \textbf{Explainability:} prediction responses expose contextual factors, retrieved evidence, and uncertainty indicators.
+  \item \textbf{Portability:} the application supports local execution and includes deployment configuration and path-resolution safeguards.
+\end{itemize}
+
+\section{Technology Stack}
+The source code confirms the following technologies. This table replaces the candidate-only stack recorded in the mid-semester report.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{34mm}p{104mm}}
+\toprule
+\textbf{Layer} & \textbf{Implemented technology} \\
+\midrule
+Backend API & Python with FastAPI \\
+ORM and persistence & SQLAlchemy with SQLite database (\texttt{alter\_db.sqlite}) \\
+Frontend & Static HTML, CSS, and JavaScript pages served by the application \\
+Semantic embeddings & Sentence-Transformers \path{all-MiniLM-L6-v2}; 384-dimensional vectors; deterministic hash fallback \\
+Machine learning & scikit-learn pipelines including Logistic Regression, Random Forest, Gradient Boosting, HistGradientBoosting, and a majority baseline \\
+Numerical/data processing & NumPy, pandas, and SciPy \\
+Authentication & Password hashing, HS256 JWT access tokens, and role-based administrative checks \\
+Calendar integration & Google Calendar API with OAuth 2.0 \\
+Token protection & Fernet symmetric encryption for stored OAuth tokens \\
+Testing & pytest and FastAPI TestClient \\
+Version control and delivery & Git/GitHub, Docker Compose configuration, and Vercel deployment configuration \\
+\bottomrule
+\end{tabular}
+\caption{Technology stack identified in the current project source.}
+\label{tab:stack}
+\end{table}
+
+% ==================================================================
+% CHAPTER 3
+% ==================================================================
+\chapter{System Architecture and Design}
+
+\section{High-Level Architecture}
+AI Twin follows a data-driven processing flow. The browser client communicates with the FastAPI service. Authenticated requests are validated and passed to application modules. Memories and associated metadata are stored in SQLite through SQLAlchemy. The retrieval layer creates or loads embeddings and ranks accessible memories. Profiling and prediction modules combine retrieved evidence with feedback, calendar context, and historical activity. The proactive layer uses schedule constraints and behavioural information to create recommendations and daily plans. User responses and verified outcomes are stored for subsequent profile updates.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=8mm and 12mm,
+  block/.style={draw, rounded corners, align=center, minimum width=35mm, minimum height=9mm, font=\small},
+  wide/.style={draw, rounded corners, align=center, minimum width=52mm, minimum height=10mm, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[wide] (client) {Browser Client\\HTML / CSS / JavaScript};
+\node[wide, below=of client] (api) {FastAPI REST API\\Authentication and request validation};
+\node[block, below left=of api, xshift=-4mm, yshift=-2mm] (memory) {Memory and\\Retrieval};
+\node[block, below=of api, yshift=-2mm] (profile) {Feedback and\\User Profiling};
+\node[block, below right=of api, xshift=4mm, yshift=-2mm] (planning) {Goals, Calendar,\\Plans and Reminders};
+\node[wide, below=15mm of profile] (db) {SQLite Database / SQLAlchemy\\Memories, Embeddings, Profiles, Goals, Feedback, Models};
+\node[wide, below=of db] (engine) {Prediction and Evaluation Engine\\Semantic Evidence + Heuristics + Eligible ML Model};
+\node[wide, below=of engine] (output) {Personalised Prediction, Evidence, Daily Plan and Feedback};
+\draw[flow] (client) -- (api);
+\draw[flow] (api) -- (memory);
+\draw[flow] (api) -- (profile);
+\draw[flow] (api) -- (planning);
+\draw[flow] (memory) -- (db);
+\draw[flow] (profile) -- (db);
+\draw[flow] (planning) -- (db);
+\draw[flow] (db) -- (engine);
+\draw[flow] (engine) -- (output);
+\draw[flow] (output.west) -- ++(-1.2,0) |- (client.west);
+\end{tikzpicture}%
+}
+\caption{Implemented application architecture of AI Twin (Alter).}
+\label{fig:architecture}
+\end{figure}
+
+\section{Database Design}
+The database schema is organised around the core memory model and supporting user-specific entities. The original memory and simulation tables are retained, while later migrations add authentication, ownership, embeddings, profiling, prediction, proactive planning, evaluation, OAuth state, and goals.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{43mm}p{95mm}}
+\toprule
+\textbf{Table / entity} & \textbf{Purpose} \\
+\midrule
+\texttt{memories} & Stores semantic, episodic, and behavioural memory content, metadata, inferred flag, confidence, and timestamps. \\
+\texttt{memory\_embeddings} & Stores model-specific embedding vectors, content hashes, and dimensions. \\
+\texttt{memory\_ownership} & Associates private memories with their owning user. \\
+\texttt{users} & Stores account identity and password hash. \\
+\texttt{feedback} & Stores user feedback on predictions and scenarios, including deduplication information. \\
+\texttt{user\_profiles}, \texttt{user\_preferences} & Store derived behavioural summaries and preference weights. \\
+\texttt{prediction\_records}, \texttt{simulation\_logs} & Maintain prediction and simulation history, including verified outcomes. \\
+\texttt{user\_goals} & Stores user-defined goals, target dates, progress, and status. \\
+\path{daily_plans}, \path{proactive_recommendations}, \path{proactive_reminders} & Store generated plans, recommendation states, and reminders. \\
+\path{oauth_tokens}, \path{oauth_states} & Store encrypted provider tokens and expiring OAuth state records. \\
+\path{model_registry}, \path{evaluation_runs} & Store trained model metadata, evaluation snapshots, and model-selection information. \\
+\bottomrule
+\end{tabular}
+\caption{Main database entities in the current implementation.}
+\label{tab:database}
+\end{table}
+
+\section{Memory Model}
+The semantic-memory dashboard presents stored knowledge-graph entries together with inferred facts, entity totals, and a trust indicator. Users can inspect proposed facts and take review actions such as verification, rejection, or editing. Figure~\ref{fig:semantic-memory-dashboard} shows the implemented dashboard.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.43\textheight,keepaspectratio]{figures/semantic_memory_dashboard.png}
+\caption{Semantic memory dashboard with entity and inferred-fact summaries}
+\label{fig:semantic-memory-dashboard}
+\end{figure}
+
+The system separates memory into three categories:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Semantic memory:} relatively stable facts, preferences, commitments, skills, and interests.
+  \item \textbf{Episodic memory:} dated events and experiences, including activity records and completion outcomes.
+  \item \textbf{Behavioural memory:} inferred recurring patterns, habits, and tendencies derived from observed information.
+\end{itemize}
+Each memory record includes a type and content, and may include metadata, an inferred/verified indicator, and a confidence value. User-created memories are linked through the ownership table. Shared baseline memories are readable for baseline functionality but cannot be modified or deleted by ordinary users.
+
+\section{Semantic Embedding and Retrieval}
+The embedding module uses the Sentence-Transformers \path{all-MiniLM-L6-v2} model to encode text into 384-dimensional vectors. Vectors are normalised and stored in the \texttt{memory\_embeddings} table, keyed by memory and model. Content hashes allow the application to identify whether a stored embedding corresponds to the current memory text. A time-limited cache reduces repeated encoding work.
+
+For retrieval, the query is embedded and compared with accessible memory vectors using cosine similarity. Results are ranked by similarity and can be restricted by user ownership and memory type. If the sentence-transformer model cannot be loaded, a deterministic feature-hash encoder is used as an offline fallback. The API reports which model path was used so that fallback retrieval is not confused with normal semantic embedding retrieval. Sentence-level embedding methods provide the underlying representation approach~\cite{reimers2019}.
+
+\section{Behavioural Profiling and Feedback}
+The profiling module recomputes the user profile from user-owned memories, submitted feedback, verified prediction outcomes, and available calendar context. Feedback receives a recency weight with a 30-day half-life. Scenario text is embedded to identify potentially contradictory feedback; highly similar feedback with opposite labels is treated as a contradiction and its influence is dampened. Preference signals are aggregated by inferred category and time window.
+
+An important design rule is that an unverified AI prediction is not treated as confirmed user behaviour. Only an explicitly verified outcome or other eligible evidence can update the confirmed behavioural profile. This separation reduces the risk of the system reinforcing its own incorrect predictions.
+
+\section{Decision Simulation}
+The decision-simulation interface accepts a natural-language scenario and returns a prediction supported by retrieved historical evidence. The result includes a confidence value and evidence records so that the user can inspect the context behind the recommendation. Figure~\ref{fig:decision-simulation} illustrates this workflow.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.48\textheight,keepaspectratio]{figures/decision_simulation.png}
+\caption{Decision simulation interface showing a scenario, prediction, confidence, and supporting evidence}
+\label{fig:decision-simulation}
+\end{figure}
+
+The decision-simulation endpoint accepts a scenario and optional context. It retrieves relevant memories, gathers relevant feedback, reads recent calendar and simulation context, and obtains the current user profile. The prediction engine can combine:
+\begin{enumerate}[leftmargin=*]
+  \item semantic similarity between the scenario and stored memories;
+  \item episodic completion evidence and behavioural notes;
+  \item feedback alignment and user preference weights;
+  \item calendar availability and current contextual factors;
+  \item a registered machine-learning model, only when the scenario matches the model's supported objective.
+\end{enumerate}
+The output separates heuristic confidence, semantic evidence, and any applicable model probability. It also reports uncertainty and can withhold an ML probability when the model's synthetic activity-completion objective does not match the scenario. This is particularly important for scenarios such as career or relocation choices, which are outside the narrow training target.
+
+\section{Adaptive Goal Support and Proactive Planning}
+Users can create and manage goals with a category, description, target date, progress percentage, and status. The proactive planning module analyses calendar free slots, fixed commitments, available memory evidence, historical activity, and previous recommendation responses. It allocates non-overlapping plan slots and can take preferred time windows into account. Recommendations can be accepted, rejected, modified, scheduled to the calendar, and later marked with a verified outcome.
+
+A local reminder scheduler maintains persistent reminders and uses deduplication to avoid creating repeated reminders for the same user, date, and reminder type. The planning and reminder workflow can operate without Google Calendar credentials, using local schedule analysis where calendar synchronisation is not configured.
+
+\section{Calendar Integration}
+Google Calendar integration is optional. The application implements the OAuth 2.0 authorisation flow, stores access and refresh tokens encrypted with Fernet, refreshes access tokens when required, and synchronises calendar events. Calendar event creation requires explicit confirmation and includes duplicate/overlap checks. OAuth state is stored as a short-lived, single-use database nonce to protect the callback flow. Live integration requires valid Google Cloud credentials and user consent.
+
+% ==================================================================
+% CHAPTER 4
+% ==================================================================
+\chapter{Implementation}
+
+\section{Backend API and Application Modules}
+The FastAPI application is divided into routers and service modules. The principal implementation areas are:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Authentication:} registration, login, logout, current-user resolution, password hashing, JWT issuance, and administrative access checks.
+  \item \textbf{Application data:} memory CRUD, goals, knowledge graph data, timeline events, insights, account export, and private-data clearing.
+  \item \textbf{Retrieval and embeddings:} memory access filtering, embedding generation, persistence, caching, semantic search, and safe backfill.
+  \item \textbf{Profiling and feedback:} preference extraction, feedback deduplication, contradiction handling, outcome verification, and profile refresh.
+  \item \textbf{Prediction:} scenario processing, contextual retrieval, evidence analysis, uncertainty handling, and model applicability checks.
+  \item \textbf{Proactive services:} daily plan generation, recommendations, reminder scheduling, response tracking, and outcome recording.
+  \item \textbf{Calendar:} OAuth, token refresh, event synchronisation, schedule analysis, and confirmed event creation.
+  \item \textbf{Machine-learning operations:} readiness checks, training, evaluation, model registry, controlled promotion, and rollback.
+\end{itemize}
+
+\section{Frontend Implementation}
+The public-facing landing page introduces Alter and provides navigation to the application workflow. Its visual design uses a dark interface, a subdued data-pattern background, and a prominent project identity, as shown in Figure~\ref{fig:alter-landing-page}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.42\textheight,keepaspectratio]{figures/alter_landing_page.png}
+\caption{Alter public landing page and navigation interface}
+\label{fig:alter-landing-page}
+\end{figure}
+
+The client is implemented using HTML, CSS, and JavaScript. The repository includes a landing page, authentication screens, onboarding, documentation, and application views. The application views include an overview dashboard; semantic, episodic, behavioural, recent, and all-memory views; an Ask Twin interface; decision simulation and prediction history; goal creation, progress, active goals, and history; behavioural and productivity insights; knowledge topics and connections; a timeline; adaptive routine views; and account, data, privacy, and memory settings.
+
+A shared client script provides common navigation and authenticated API communication. The frontend uses HTML escaping for inserted content to reduce cross-site scripting risk. The design system uses central CSS variables for colour, typography, spacing, and memory-category accents. The current frontend is not a React/Next.js application; it is a static browser client served alongside the FastAPI backend.
+
+\section{Authentication and Data Isolation}
+Passwords are stored as hashes using the configured password-hashing library. The application issues HS256 JWT access tokens with a configurable expiry. Protected routes resolve the current user and enforce ownership checks for private records. Administrative machine-learning routes use an allowlist configured through \texttt{ADMIN\_EMAILS}; when the allowlist is unset, administrative access is denied by default.
+
+Shared baseline memories and private user memories are treated differently. Private memories are associated with a user through \texttt{memory\_ownership}. User-specific feedback, goals, preferences, predictions, plans, reminders, and calendar tokens are filtered by user identifier. Users cannot modify shared baseline memories through the private-memory endpoints.
+
+\section{Database Migrations and Preservation}
+The repository contains six migration scripts. The migration process is designed to create timestamped backups and preserve the original baseline memories and embeddings while adding new tables and columns. The documented baseline contains 671 shared memory records. The migration and preservation tests specifically check idempotency and preservation of this baseline. The application uses SQLite and SQLAlchemy sessions; SQLite connection settings account for multi-threaded API execution.
+
+\section{Security Measures}
+The implementation includes the following controls:
+\begin{itemize}[leftmargin=*]
+  \item separate configuration values for JWT signing and Fernet encryption;
+  \item Fernet encryption for persisted Google OAuth access and refresh tokens;
+  \item persistent, expiring, single-use OAuth state validation;
+  \item per-user ownership checks and default-deny administrative routes;
+  \item explicit CORS origin configuration and defensive HTTP response headers;
+  \item path-confined model-artifact loading;
+  \item frontend escaping of dynamic HTML content;
+  \item explicit confirmation before creating Google Calendar events.
+\end{itemize}
+These controls form the current application security design. A production deployment would still require environment-specific secret management, HTTPS configuration, security review, and operational monitoring.
+
+\section{Representative API Endpoints}
+The backend exposes REST endpoints grouped by function. Representative endpoints include:
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{52mm}p{86mm}}
+\toprule
+\textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+\texttt{POST /api/register}, \texttt{POST /api/login} & Account registration and authentication. \\
+\texttt{GET /api/memories/summary} & Summary counts for accessible memories and embeddings. \\
+\texttt{POST /api/memories} & Create a user-owned memory and its embedding. \\
+\texttt{PATCH}~\url{/api/memories/id}, \texttt{DELETE}~\url{/api/memories/id} & Update or delete an owned memory. \\
+\texttt{GET /api/memories/search} & Search memories using semantic similarity. \\
+\texttt{POST /api/simulate} & Run evidence-aware decision simulation. \\
+\texttt{POST /api/feedback} & Store feedback for a scenario/prediction. \\
+\texttt{POST}~\url{/api/predictions/id/outcome} & Record a verified prediction outcome. \\
+\texttt{GET/POST/PATCH/DELETE /api/goals} & Manage user goals. \\
+\texttt{POST}~\url{/api/proactive/daily-plan/generate} & Generate a daily plan and recommendations. \\
+\texttt{GET /api/reminders} & Retrieve active reminders. \\
+\texttt{GET /api/calendar/events} & Retrieve synchronised calendar events. \\
+\texttt{POST /api/ml/evaluate}, \texttt{POST /api/ml/train} & Run controlled evaluation and training workflows (admin-gated). \\
+\bottomrule
+\end{tabular}
+\caption{Representative API routes implemented in the backend.}
+\label{tab:api}
+\end{table}
+
+% ==================================================================
+% CHAPTER 5
+% ==================================================================
+\chapter{Results and Evaluation}
+
+\section{Evaluation Methodology}
+The machine-learning evaluation pipeline audits the episodic dataset, builds features using only information available before the prediction time, creates chronological training, validation, and final test partitions, compares five candidate models, selects a model using validation metrics, and reports performance on the untouched test set. The pipeline also calculates feature importance and performs feature-ablation analysis. The chronological design is intended to prevent future events from leaking into features used to predict earlier outcomes.
+
+The five compared candidates are a majority-class baseline, Logistic Regression, Random Forest, Gradient Boosting, and HistGradientBoosting. The implementation uses time-series cross-validation during model selection. The final test set is kept separate from model selection.
+
+\section{Dataset Quality Audit}
+The documented evaluation dataset contains 663 chronological episodic records. The class distribution is 486 incomplete records and 177 completed records, giving an approximate 2.75:1 class imbalance. No duplicate records were found in the reported audit. The energy-level and distraction-level metadata fields are missing in 420 records and were excluded rather than filled in with post-hoc assumptions.
+
+A major limitation is the category distribution. A total of 376 records (56.7\%) belong to the fixed categories Routine, Travel, and Break, and all records in these categories carry the incomplete label. The remaining 287 records belong to flexible categories such as Academic, Leisure, Personal, Content, and Skill. This means that overall model performance is influenced substantially by category-level patterns in the synthetic schedule dataset.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{65mm}r}
+\toprule
+\textbf{Dataset audit item} & \textbf{Value} \\
+\midrule
+Total episodic records & 663 \\
+Incomplete records (class 0) & 486 \\
+Completed records (class 1) & 177 \\
+Class imbalance & 2.75:1 \\
+Duplicate records & 0 \\
+Records missing energy/distraction metadata & 420 \\
+Fixed categories (Routine, Travel, Break) & 376 (56.7\%) \\
+Flexible-category records & 287 \\
+\bottomrule
+\end{tabular}
+\caption{Dataset quality audit as documented by the project evaluation pipeline.}
+\label{tab:dataset}
+\end{table}
+
+\section{Chronological Data Split}
+The dataset was partitioned chronologically into 60\% training, 20\% validation, and 20\% final testing data. The split produced 397 training records, 133 validation records, and 133 final test records. Model selection was based on validation performance; the final test partition was retained for the final evaluation.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Partition} & \textbf{Records} & \textbf{Approximate proportion} \\
+\midrule
+Training & 397 & 60\% \\
+Validation & 133 & 20\% \\
+Final test & 133 & 20\% \\
+\midrule
+Total & 663 & 100\% \\
+\bottomrule
+\end{tabular}
+\caption{Chronological train-validation-test split.}
+\label{tab:split}
+\end{table}
+
+\section{Model Comparison}
+The following table reports the documented validation and final test accuracy and F1 scores. The calibrated Gradient Boosting model was selected as the best validation model. Its test metrics are reported separately from the selection process.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{39mm}rrrr}
+\toprule
+\textbf{Model} & \textbf{Val. Acc.} & \textbf{Val. F1} & \textbf{Test Acc.} & \textbf{Test F1} \\
+\midrule
+Majority baseline & 0.6992 & 0.0000 & 0.7368 & 0.0000 \\
+Logistic Regression & 0.9173 & 0.8791 & 0.9023 & 0.8434 \\
+Random Forest & 0.9173 & 0.8791 & 0.9023 & 0.8434 \\
+Gradient Boosting (calibrated) & 0.9248 & 0.8889 & 0.9098 & 0.8500 \\
+HistGradientBoosting (calibrated) & 0.9248 & 0.8837 & 0.9023 & 0.8267 \\
+\bottomrule
+\end{tabular}
+\caption{Model comparison using validation and final test data.}
+\label{tab:modelcomparison}
+\end{table}
+
+For the selected Gradient Boosting model, the reported validation balanced accuracy was 0.9462, ROC AUC was 0.9704, PR AUC was 0.9291, and Brier score was 0.0614. On the final test set, balanced accuracy was 0.9296, ROC AUC was 0.9761, PR AUC was 0.9390, and Brier score was 0.0607. On the flexible-category subset of 58 final-test records, the model achieved 0.7931 accuracy and 0.8500 F1.
+
+\section{Feature Importance and Ablation}
+The reported top permutation-importance features were the combined Routine/Travel/Break category indicator (0.3711), fixed-commitment indicator (0.3072), and category completion rate (0.2136). The ablation experiment showed that removing category features reduced Logistic Regression accuracy from 0.9173 to 0.7669 on validation data and from 0.9023 to 0.7820 on final test data. This indicates that category features explain a substantial part of the observed performance.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{68mm}rr}
+\toprule
+\textbf{Feature} & \textbf{Permutation importance} & \textbf{Rank} \\
+\midrule
+Routine/Travel/Break category indicator & 0.3711 & 1 \\
+Fixed-commitment indicator & 0.3072 & 2 \\
+Category completion rate & 0.2136 & 3 \\
+\bottomrule
+\end{tabular}
+\caption{Top reported permutation-importance features.}
+\label{tab:importance}
+\end{table}
+
+\section{Interpretation and Limitations of Results}
+The benchmark demonstrates that the implemented pipeline can audit a dataset, build chronological features, compare candidate classifiers, select a model using validation data, and report a separate final test result. It does not establish that AI Twin can predict arbitrary human decisions with 90.98\% accuracy. The target is activity completion within a synthetic student-routine dataset, not general decision-making. Fixed categories account for more than half of the records and have uniform incomplete labels, so the complete-test accuracy is partly driven by those category patterns.
+
+The flexible-category result (58 records) is a more informative supplementary check, but it is still based on a small synthetic subset. The project therefore labels the registered episodic model as non-personalised. Personalised feedback training remains disabled until at least the configured readiness threshold of verified user outcomes is available. The threshold of 20 is an initial operational gate and should not be interpreted as proof of statistical sufficiency.
+
+\section{Automated Testing}
+The repository includes a pytest suite with test cases covering authentication, semantic embedding and retrieval, private-memory isolation, feedback and outcome tracking, database migration preservation, calendar OAuth and synchronisation, proactive planning, reminders, chronological feature extraction, model evaluation, model promotion and rollback, and frontend page availability. The test suite is present in the repository; a final submission should retain the actual test-run output from the team's configured Python environment. Test coverage in source code should not be represented as a passing test result unless the suite has been executed successfully.
+
+% ==================================================================
+% CHAPTER 6
+% ==================================================================
+\chapter{Conclusion and Future Work}
+
+\section{Summary of Work}
+The end-semester implementation advances AI Twin from the requirements and interface-prototype stage into a modular application. The project now contains a FastAPI backend, a browser-based client, persistent SQLite storage, authentication, user-scoped memory management, semantic embeddings and retrieval, behavioural profiling, feedback and outcome verification, decision simulation, goal management, proactive planning, reminders, optional Google Calendar integration, and a machine-learning evaluation pipeline.
+
+The evaluation pipeline compares five models using a chronological 60/20/20 split. The calibrated Gradient Boosting model achieved 0.9098 accuracy and 0.8500 F1 on the final test partition. These values are reported with the necessary qualification: the dataset is synthetic, category distribution is imbalanced, and the model is an activity-completion baseline rather than a personalised model of an individual's general decisions.
+
+\section{Key Contributions}
+\begin{itemize}[leftmargin=*]
+  \item A three-category personal memory model with embedding-backed semantic retrieval.
+  \item Per-user ownership and access control for private memories and associated personal data.
+  \item A feedback-informed behavioural profile that excludes unverified predictions from confirmed behaviour.
+  \item A hybrid decision engine that exposes evidence and uncertainty and gates ML probabilities by objective applicability.
+  \item Goal management, non-overlapping daily planning, proactive recommendations, and persistent reminders.
+  \item Optional Google Calendar integration with encrypted tokens and explicit event-creation confirmation.
+  \item A chronological model-evaluation workflow with dataset auditing, validation-based selection, final test reporting, feature importance, and ablation analysis.
+\end{itemize}
+
+\section{Limitations}
+The principal limitation is the use of synthetic episodic activity records. The model's high overall test score is affected by fixed categories with uniform labels, and real-user feedback is not yet sufficient to enable personalised model training. Google Calendar requires external OAuth credentials and consent. The offline embedding fallback preserves application availability but is not equivalent to the normal sentence-transformer model. The system also requires further usability, security, and real-user evaluation before claims about long-term personalisation can be made.
+
+\section{Future Work}
+The next development priorities are:
+\begin{enumerate}[leftmargin=*]
+  \item collect consented real-user activity and verified outcome data over a longer observation period;
+  \item improve the evaluation dataset and measure performance separately across flexible activity categories;
+  \item enable personalised feedback-model training only when data quality and sample sufficiency justify it;
+  \item evaluate confidence calibration and abstention behaviour on a wider set of scenarios;
+  \item extend recurring calendar rules and improve schedule adaptation;
+  \item conduct usability testing and a focused security review;
+  \item improve deployment, monitoring, backup, and secret-management practices.
+\end{enumerate}
+
+\section{Final Remarks}
+AI Twin aims to move beyond an assistant that responds only to the immediate prompt by maintaining a structured, correctable representation of its user. The current implementation provides the software foundation for memory, retrieval, behavioural profiling, decision simulation, and adaptive planning. Its long-term value will depend on the quality of real-user evidence, the reliability of its predictions, the transparency of its reasoning, and the strength of its privacy controls.
+
+\begingroup
+\setlength{\emergencystretch}{3em}
+\printbibliography[heading=bibintoc]
+\endgroup
+
+\end{document}
